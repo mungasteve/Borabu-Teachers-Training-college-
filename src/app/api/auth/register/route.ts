@@ -8,7 +8,8 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { hashPassword, signToken } from '@/lib/auth';
-import { checkRateLimit, sanitizeEmail, sanitizeString, validatePasswordStrength } from '@/lib/security';
+import { checkRateLimit, sanitizeEmail, sanitizeString, validatePasswordStrength, validatePhoneNumber } from '@/lib/security';
+import { validateFullName } from '@/lib/validation';
 import { cookies } from 'next/headers';
 
 export async function POST(req: Request) {
@@ -27,16 +28,28 @@ export async function POST(req: Request) {
     const { fullName: rawName, email: rawEmail, phone: rawPhone, password } = body;
 
     // 2. Input Sanitization & Validation
-    const fullName = sanitizeString(rawName);
-    const phone = sanitizeString(rawPhone);
-    const { valid: emailValid, email } = sanitizeEmail(rawEmail);
-
-    if (!fullName || !emailValid || !phone || !password) {
-      return NextResponse.json(
-        { error: 'Valid fullName, valid email address, phone, and password are required.' },
-        { status: 400 }
-      );
+    const nameCheck = validateFullName(sanitizeString(rawName));
+    if (!nameCheck.valid) {
+      return NextResponse.json({ error: nameCheck.error || 'Please enter a valid full name.' }, { status: 400 });
     }
+
+    const emailCheck = sanitizeEmail(rawEmail);
+    if (!emailCheck.valid) {
+      return NextResponse.json({ error: emailCheck.error || 'Please enter a valid email address.' }, { status: 400 });
+    }
+
+    const phoneCheck = validatePhoneNumber(rawPhone, { label: 'Mobile phone number' });
+    if (!phoneCheck.valid) {
+      return NextResponse.json({ error: phoneCheck.error || 'Please enter a valid phone number.' }, { status: 400 });
+    }
+
+    if (!password) {
+      return NextResponse.json({ error: 'Password is required.' }, { status: 400 });
+    }
+
+    const fullName = nameCheck.value;
+    const email = emailCheck.email;
+    const phone = phoneCheck.value;
 
     // 3. Password Strength Enforcement
     const pwdCheck = validatePasswordStrength(password);

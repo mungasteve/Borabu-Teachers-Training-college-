@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { validateEmail, validateFullName, validatePassword, validatePhone } from '@/lib/validation';
 
 export default function RegisterPage() {
   const [fullName, setFullName] = useState('');
@@ -16,15 +17,34 @@ export default function RegisterPage() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName || !email || !phone || !password || !confirmPassword) return;
+    setError('');
 
-    if (password !== confirmPassword) {
-      setError('Passwords do not match.');
+    const nameCheck = validateFullName(fullName);
+    if (!nameCheck.valid) {
+      setError(nameCheck.error || 'Please enter your full name.');
       return;
     }
 
-    if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
-      setError('Password must be at least 8 characters and include letters and numbers.');
+    const emailCheck = validateEmail(email);
+    if (!emailCheck.valid) {
+      setError(emailCheck.error || 'Please enter a valid email address.');
+      return;
+    }
+
+    const phoneCheck = validatePhone(phone, { label: 'Mobile phone number' });
+    if (!phoneCheck.valid) {
+      setError(phoneCheck.error || 'Please enter a valid phone number.');
+      return;
+    }
+
+    const pwdCheck = validatePassword(password);
+    if (!pwdCheck.valid) {
+      setError(pwdCheck.error || 'Password must be at least 8 characters and include letters and numbers.');
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
       return;
     }
 
@@ -35,7 +55,12 @@ export default function RegisterPage() {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fullName, email, phone, password }),
+        body: JSON.stringify({
+          fullName: nameCheck.value,
+          email: emailCheck.value,
+          phone: phoneCheck.value,
+          password,
+        }),
       });
 
       const data = await res.json();
@@ -60,8 +85,10 @@ export default function RegisterPage() {
     <div style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-main)', padding: '20px' }}>
       <div className="form-card" style={{ margin: '0', maxWidth: '520px' }}>
         <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-          <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-            <div className="logo-icon" style={{ width: '36px', height: '36px', fontSize: '16px' }}>B</div>
+          <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+            <div className="logo-icon" style={{ width: '40px', height: '40px' }}>
+              <img src="/images/bttc-badge.png" alt="Borabu TTC official badge" className="logo-badge-img" />
+            </div>
             <span style={{ fontSize: '18px', fontWeight: '800', color: 'var(--text-dark)' }}>BORABU TTC</span>
           </Link>
         </div>

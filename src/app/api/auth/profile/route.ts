@@ -9,7 +9,8 @@ import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSessionUser, hashPassword } from '@/lib/auth';
-import { sanitizePhone, sanitizeString, validatePasswordStrength } from '@/lib/security';
+import { sanitizeString, validatePasswordStrength, validatePhoneNumber } from '@/lib/security';
+import { validateFullName } from '@/lib/validation';
 
 // GET: Retrieve user profile
 export async function GET() {
@@ -68,11 +69,37 @@ export async function PATCH(req: Request) {
 
     const updateData: Record<string, unknown> = {};
 
-    if (fullName !== undefined) updateData.fullName = sanitizeString(fullName).slice(0, 120);
-    if (phone !== undefined) updateData.phone = sanitizePhone(phone).slice(0, 20);
+    if (fullName !== undefined) {
+      const nameCheck = validateFullName(sanitizeString(fullName));
+      if (!nameCheck.valid) {
+        return NextResponse.json({ error: nameCheck.error || 'Please enter a valid full name.' }, { status: 400 });
+      }
+      updateData.fullName = nameCheck.value;
+    }
+    if (phone !== undefined) {
+      const phoneCheck = validatePhoneNumber(phone, { label: 'Phone number' });
+      if (!phoneCheck.valid) {
+        return NextResponse.json({ error: phoneCheck.error || 'Please enter a valid phone number.' }, { status: 400 });
+      }
+      updateData.phone = phoneCheck.value;
+    }
     if (mailingAddress !== undefined) updateData.mailingAddress = sanitizeString(mailingAddress).slice(0, 240);
     if (kinName !== undefined) updateData.kinName = sanitizeString(kinName).slice(0, 120);
-    if (kinPhone !== undefined) updateData.kinPhone = sanitizePhone(kinPhone).slice(0, 20);
+    if (kinPhone !== undefined) {
+      const rawKinPhone = typeof kinPhone === 'string' ? kinPhone.trim() : '';
+      if (rawKinPhone === '') {
+        updateData.kinPhone = '';
+      } else {
+        const kinPhoneCheck = validatePhoneNumber(rawKinPhone, { label: 'Next of kin phone number' });
+        if (!kinPhoneCheck.valid) {
+          return NextResponse.json(
+            { error: kinPhoneCheck.error || 'Please enter a valid next of kin phone number.' },
+            { status: 400 }
+          );
+        }
+        updateData.kinPhone = kinPhoneCheck.value;
+      }
+    }
     if (kinRelation !== undefined) updateData.kinRelation = sanitizeString(kinRelation).slice(0, 60);
     
     if (typeof mfaEnabled === 'boolean') {

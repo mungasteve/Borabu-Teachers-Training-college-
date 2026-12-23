@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useToast } from '@/components/Toast';
+import { validateKenyanIdNumber, validatePhone } from '@/lib/validation';
 
 interface Document {
   id: string;
@@ -290,12 +291,14 @@ export default function ApplicationWizardPage() {
         showToast('Please fill in all personal details including gender, date of birth, and county.', 'error');
         return;
       }
-      if (!/^\d{7,10}$/.test(personalDetails.idNumber.trim())) {
-        showToast('Please enter a valid National ID / Birth Certificate number (7-10 digits).', 'error');
+      const idCheck = validateKenyanIdNumber(personalDetails.idNumber);
+      if (!idCheck.valid) {
+        showToast(idCheck.error || 'Please enter a valid National ID / Birth Certificate number (7-10 digits).', 'error');
         return;
       }
-      if (!personalDetails.guardianContact.trim() || !/^\+?254\d{9}$|^\d{10}$/.test(personalDetails.guardianContact.replace(/[\s-]/g, ''))) {
-        showToast('Please enter a valid emergency contact telephone number (e.g. 0711223344).', 'error');
+      const emergencyPhoneCheck = validatePhone(personalDetails.guardianContact, { label: 'Emergency contact phone' });
+      if (!emergencyPhoneCheck.valid) {
+        showToast(emergencyPhoneCheck.error || 'Please enter a valid emergency contact telephone number (e.g. 0711223344).', 'error');
         return;
       }
     }
@@ -436,8 +439,9 @@ export default function ApplicationWizardPage() {
 
   // Payment triggers
   const triggerMpesaStkPush = async () => {
-    if (!stkPhone.trim()) {
-      showToast('Please enter a valid M-Pesa phone number.', 'error');
+    const mpesaCheck = validatePhone(stkPhone, { allowInternational: false, allowLandline: false, label: 'M-Pesa mobile number' });
+    if (!mpesaCheck.valid) {
+      showToast(mpesaCheck.error || 'Please enter a valid Kenyan M-Pesa mobile number (e.g. 0712345678).', 'error');
       return;
     }
     setVerifyingPayment(true);

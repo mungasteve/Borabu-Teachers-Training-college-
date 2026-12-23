@@ -8,7 +8,7 @@
 import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { sanitizeString } from '@/lib/security';
+import { sanitizeEmail, sanitizeString, validatePhoneNumber } from '@/lib/security';
 import {
   getPublicSiteContent,
   getSiteSection,
@@ -98,10 +98,24 @@ function sanitizeCollegeProfile(raw: Record<string, unknown>): CollegeProfileCon
     : typeof raw.phones === 'string'
     ? raw.phones.split(/[,|]/)
     : [];
-  const phones = phonesRaw
-    .map((p) => clean(p, 40))
-    .filter(Boolean)
-    .slice(0, 6);
+  const phones: string[] = [];
+  for (const entry of phonesRaw.slice(0, 6)) {
+    const cleanedPhone = clean(entry, 40);
+    if (!cleanedPhone) continue;
+    const phoneCheck = validatePhoneNumber(cleanedPhone, { label: 'College hotline' });
+    if (!phoneCheck.valid) {
+      return { error: `Invalid college phone number "${cleanedPhone}". ${phoneCheck.error || ''}`.trim() };
+    }
+    phones.push(cleanedPhone);
+  }
+
+  const rawEmail = clean(raw.email, 140);
+  if (rawEmail) {
+    const emailCheck = sanitizeEmail(rawEmail);
+    if (!emailCheck.valid) {
+      return { error: emailCheck.error || 'Please enter a valid college email address.' };
+    }
+  }
 
   return {
     name: clean(raw.name, 140),
@@ -110,7 +124,7 @@ function sanitizeCollegeProfile(raw: Record<string, unknown>): CollegeProfileCon
     physicalLocation: clean(raw.physicalLocation, 240),
     county: clean(raw.county, 120),
     phones,
-    email: clean(raw.email, 140),
+    email: rawEmail ? rawEmail.toLowerCase() : '',
     officeHours: clean(raw.officeHours, 160),
     mapsUrl,
     bankName: clean(raw.bankName, 120),

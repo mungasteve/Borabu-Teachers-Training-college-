@@ -64,8 +64,10 @@ function LoginForm() {
     <div style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-main)', padding: '20px' }}>
       <div className="form-card" style={{ margin: '0' }}>
         <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-          <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-            <div className="logo-icon" style={{ width: '36px', height: '36px', fontSize: '16px' }}>B</div>
+          <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+            <div className="logo-icon" style={{ width: '40px', height: '40px' }}>
+              <img src="/images/bttc-badge.png" alt="Borabu TTC official badge" className="logo-badge-img" />
+            </div>
             <span style={{ fontSize: '18px', fontWeight: '800', color: 'var(--text-dark)' }}>BORABU TTC</span>
           </Link>
         </div>

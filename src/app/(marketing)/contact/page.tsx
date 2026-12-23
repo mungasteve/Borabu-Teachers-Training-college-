@@ -8,11 +8,13 @@ import {
   getSafeHref,
   type CollegeProfileContent,
 } from '@/lib/siteContentTypes';
+import { validateEmail, validateFullName } from '@/lib/validation';
 
 export default function ContactPage() {
   const [profile, setProfile] = useState<CollegeProfileContent>(DEFAULT_COLLEGE_PROFILE);
   const [formData, setFormData] = useState({ name: '', email: '', subject: '', message: '' });
   const [success, setSuccess] = useState(false);
+  const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -28,7 +30,26 @@ export default function ContactPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name || !formData.email || !formData.message) return;
+    setFormError('');
+    setSuccess(false);
+
+    const nameCheck = validateFullName(formData.name);
+    if (!nameCheck.valid) {
+      setFormError(nameCheck.error || 'Please enter your full name.');
+      return;
+    }
+
+    const emailCheck = validateEmail(formData.email);
+    if (!emailCheck.valid) {
+      setFormError(emailCheck.error || 'Please enter a valid email address.');
+      return;
+    }
+
+    if (formData.message.trim().length < 10) {
+      setFormError('Please enter a message of at least 10 characters.');
+      return;
+    }
+
     setSubmitting(true);
     setTimeout(() => {
       setSuccess(true);
@@ -62,6 +83,12 @@ export default function ContactPage() {
           <h2 style={{ fontSize: '22px', marginBottom: '20px', color: 'var(--text-dark)' }}>
             Send an Admissions Inquiry
           </h2>
+
+          {formError && (
+            <div className="alert alert-danger" style={{ marginBottom: '16px' }}>
+              <div>{formError}</div>
+            </div>
+          )}
 
           {success && (
             <div className="alert alert-success">

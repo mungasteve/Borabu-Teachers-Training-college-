@@ -131,7 +131,13 @@ export default function Navbar() {
       <div className="container nav-container">
         {/* Zone 1: Clean Single-Line Brand Wordmark */}
         <Link href="/" className="logo-link" id="nav-brand-logo">
-          <div className="logo-icon" aria-hidden="true">B</div>
+          <div className="logo-icon">
+            <img
+              src="/images/bttc-badge.png"
+              alt="Borabu Teachers Training College official badge"
+              className="logo-badge-img"
+            />
+          </div>
           <span className="logo-title">Borabu TTC</span>
         </Link>
 

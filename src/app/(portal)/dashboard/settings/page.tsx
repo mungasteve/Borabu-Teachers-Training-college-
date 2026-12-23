@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useToast } from '@/components/Toast';
+import { validateFullName, validatePassword, validatePhone } from '@/lib/validation';
 
 export default function SettingsPage() {
   const { showToast } = useToast();
@@ -53,6 +54,29 @@ export default function SettingsPage() {
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const nameCheck = validateFullName(fullName);
+    if (!nameCheck.valid) {
+      showToast(nameCheck.error || 'Please enter a valid full name.', 'error');
+      return;
+    }
+
+    const phoneCheck = validatePhone(phone, { label: 'Phone number' });
+    if (!phoneCheck.valid) {
+      showToast(phoneCheck.error || 'Please enter a valid phone number.', 'error');
+      return;
+    }
+
+    let normalizedKinPhone = '';
+    if (kinPhone.trim()) {
+      const kinCheck = validatePhone(kinPhone, { label: 'Next of kin phone number' });
+      if (!kinCheck.valid) {
+        showToast(kinCheck.error || 'Please enter a valid next of kin phone number.', 'error');
+        return;
+      }
+      normalizedKinPhone = kinCheck.value;
+    }
+
     setSaving(true);
 
     try {
@@ -60,11 +84,11 @@ export default function SettingsPage() {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          fullName,
-          phone,
+          fullName: nameCheck.value,
+          phone: phoneCheck.value,
           mailingAddress,
           kinName,
-          kinPhone,
+          kinPhone: normalizedKinPhone,
           kinRelation,
         }),
       });
@@ -86,12 +110,13 @@ export default function SettingsPage() {
     e.preventDefault();
     
     if (newPassword) {
-      if (newPassword !== confirmPassword) {
-        showToast('Passwords do not match.', 'error');
+      const pwdCheck = validatePassword(newPassword);
+      if (!pwdCheck.valid) {
+        showToast(pwdCheck.error || 'Password must be at least 8 characters with letters and numbers.', 'error');
         return;
       }
-      if (newPassword.length < 6) {
-        showToast('Password must be at least 6 characters.', 'error');
+      if (newPassword !== confirmPassword) {
+        showToast('Passwords do not match.', 'error');
         return;
       }
     }
@@ -252,7 +277,7 @@ export default function SettingsPage() {
                 <label className="form-label">New Password</label>
                 <input
                   type="password"
-                  placeholder="Minimum 6 characters"
+                  placeholder="Min 8 chars, letters & numbers"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   className="form-input"

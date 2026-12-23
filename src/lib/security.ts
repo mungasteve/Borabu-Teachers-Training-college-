@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { validateEmail, validatePassword, validatePhone } from './validation';
 
 /**
  * In-Memory Sliding Window Rate Limiter
@@ -152,34 +153,26 @@ export function sanitizeObject<T>(obj: T): T {
 }
 
 /**
- * Email validation & sanitization conforming to RFC 5322 standard regex
+ * Email validation & sanitization conforming to strict RFC 5322 subset + domain/TLD checks
  */
-export function sanitizeEmail(email: unknown): { valid: boolean; email: string } {
-  if (typeof email !== 'string') return { valid: false, email: '' };
-
-  const sanitized = email.trim().toLowerCase();
-  const emailRegex = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
-
-  if (sanitized.length > 254 || !emailRegex.test(sanitized)) {
-    return { valid: false, email: sanitized };
-  }
-
-  return { valid: true, email: sanitized };
+export function sanitizeEmail(email: unknown): { valid: boolean; email: string; error?: string } {
+  const result = validateEmail(email);
+  return { valid: result.valid, email: result.value, error: result.error };
 }
 
 /**
  * Kenyan & International Phone Number Sanitizer
  */
 export function sanitizePhone(phone: unknown): string {
-  if (typeof phone !== 'string') return '';
-  const digits = phone.replace(/[^0-9+]/g, '').trim();
-  if (digits.startsWith('07') || digits.startsWith('01')) {
-    return '+254' + digits.substring(1);
-  }
-  if (digits.startsWith('254')) {
-    return '+' + digits;
-  }
-  return digits;
+  const result = validatePhone(phone);
+  return result.value;
+}
+
+export function validatePhoneNumber(
+  phone: unknown,
+  options?: { allowInternational?: boolean; allowLandline?: boolean; label?: string }
+) {
+  return validatePhone(phone, options);
 }
 
 /**
@@ -195,26 +188,8 @@ export function sanitizeIndexNo(indexNo: unknown): string {
  * Enforces minimum 8 characters, with letters and numbers.
  */
 export function validatePasswordStrength(password: unknown): { valid: boolean; message?: string } {
-  if (typeof password !== 'string') {
-    return { valid: false, message: 'Password must be a string.' };
-  }
-
-  if (password.length < 8) {
-    return { valid: false, message: 'Password must be at least 8 characters long.' };
-  }
-
-  if (password.length > 128) {
-    return { valid: false, message: 'Password must not exceed 128 characters.' };
-  }
-
-  const hasLetter = /[a-zA-Z]/.test(password);
-  const hasDigit = /[0-9]/.test(password);
-
-  if (!hasLetter || !hasDigit) {
-    return { valid: false, message: 'Password must contain at least one letter and one number.' };
-  }
-
-  return { valid: true };
+  const result = validatePassword(password);
+  return { valid: result.valid, message: result.error };
 }
 
 /**

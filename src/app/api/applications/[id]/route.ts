@@ -8,7 +8,8 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
-import { sanitizeIndexNo, sanitizeObject, sanitizeString } from '@/lib/security';
+import { sanitizeIndexNo, sanitizeObject, sanitizeString, validatePhoneNumber } from '@/lib/security';
+import { validateKenyanIdNumber } from '@/lib/validation';
 
 // GET: Fetch detailed application
 export async function GET(
@@ -119,7 +120,21 @@ export async function PATCH(
 
     const updateData: Record<string, unknown> = {};
     if (personalDetails && typeof personalDetails === 'object' && !Array.isArray(personalDetails)) {
-      const cleaned = sanitizeObject(personalDetails);
+      const cleaned = sanitizeObject(personalDetails) as Record<string, unknown>;
+      if (typeof cleaned.guardianContact === 'string' && cleaned.guardianContact.trim() !== '') {
+        const phoneCheck = validatePhoneNumber(cleaned.guardianContact, { label: 'Emergency contact phone' });
+        if (!phoneCheck.valid) {
+          return NextResponse.json({ error: phoneCheck.error || 'Invalid emergency contact phone number.' }, { status: 400 });
+        }
+        cleaned.guardianContact = phoneCheck.value;
+      }
+      if (typeof cleaned.idNumber === 'string' && cleaned.idNumber.trim() !== '') {
+        const idCheck = validateKenyanIdNumber(cleaned.idNumber);
+        if (!idCheck.valid) {
+          return NextResponse.json({ error: idCheck.error || 'Invalid ID / Birth Certificate number.' }, { status: 400 });
+        }
+        cleaned.idNumber = idCheck.value;
+      }
       if (JSON.stringify(cleaned).length <= 8000) {
         updateData.personalDetails = JSON.stringify(cleaned);
       }

@@ -25,7 +25,9 @@ export default async function DashboardLayout({
       <header className="main-header" style={{ position: 'static' }}>
         <div className="container nav-container" style={{ height: 'auto', minHeight: '70px', padding: '10px 20px', flexWrap: 'wrap', gap: '12px' }}>
           <Link href="/" className="logo-link">
-            <div className="logo-icon">B</div>
+            <div className="logo-icon">
+              <img src="/images/bttc-badge.png" alt="Borabu TTC official badge" className="logo-badge-img" />
+            </div>
             <div className="logo-text">
               <h1 className="logo-title">BORABU TTC</h1>
               <div className="logo-tagline">Trainee Admissions Portal</div>

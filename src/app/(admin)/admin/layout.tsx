@@ -1,6 +1,7 @@
 import { getSessionUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import ContrastToggle from "@/components/ContrastToggle";
 
 export default async function AdminLayout({
   children,
@@ -31,13 +32,16 @@ export default async function AdminLayout({
       <header className="main-header" style={{ position: 'static', background: 'var(--primary-deep)', borderBottom: 'none' }}>
         <div className="container nav-container" style={{ height: 'auto', minHeight: '70px', padding: '10px 20px', flexWrap: 'wrap', gap: '12px' }}>
           <Link href="/" className="logo-link">
-            <div className="logo-icon" style={{ background: 'linear-gradient(135deg, var(--accent-gold), var(--primary-blue))' }}>A</div>
+            <div className="logo-icon">
+              <img src="/images/bttc-badge.png" alt="Borabu TTC official badge" className="logo-badge-img" />
+            </div>
             <div className="logo-text">
               <h1 className="logo-title" style={{ color: 'white' }}>BORABU TTC</h1>
               <div className="logo-tagline" style={{ color: 'rgba(255,255,255,0.6)' }}>Admissions Control Panel</div>
             </div>
           </Link>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <ContrastToggle />
             <span style={{ fontSize: '13px', color: 'rgba(255,255,255,0.8)' }} className="portal-user-welcome">
               Logged in as: <strong>{user.fullName}</strong> ({roleDisplay[user.role] || user.role})
             </span>
