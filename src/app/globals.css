@@ -2139,4 +2139,23 @@ body.theme-contrast * {
   text-shadow: none !important;
 }
 
+@keyframes bttcSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin {
+  animation: bttcSpin 0.85s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin {
+    animation: none;
+  }
+}
+
 

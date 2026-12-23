@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
+import { FileDown, Loader2, Compass, CheckCircle2, AlertCircle, X, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface Application {
   id: string;
@@ -36,6 +37,42 @@ interface BulkResult {
   results: Array<{ id: string; applicantName: string; status: string; serialNumber?: string; error?: string }>;
 }
 
+interface ExportFeedback {
+  type: 'success' | 'error';
+  message: string;
+  ref?: string;
+  count?: string;
+  digest?: string;
+}
+
+const TOUR_STEPS = [
+  {
+    targetId: 'tour-stats-strip',
+    title: '1. Live Queue Snapshot',
+    body: 'Track how many applications match your active filters, how many are currently checked for batch review, and total pages available.',
+  },
+  {
+    targetId: 'tour-filter-panel',
+    title: '2. Search & Narrow Your Queue',
+    body: 'Filter by review status, academic programme, or search by applicant name, email, or KCSE index number. Every export automatically matches these filters.',
+  },
+  {
+    targetId: 'export-pdf-report-btn',
+    title: '3. Export Official Letterhead PDF',
+    body: 'Generates a print-ready A4 landscape report with the Borabu TTC crest, active filter summary, KPI cards, status bar, programme breakdown, KCSE grade chart, QR integrity digest, and sign-off lines.',
+  },
+  {
+    targetId: 'tour-queue-table',
+    title: '4. Evaluate Individual Files',
+    body: 'Inspect pre-check eligibility, mean grade, and status at a glance. Click Review File on any submitted record to view documents and issue a decision.',
+  },
+  {
+    targetId: 'tour-select-all-hint',
+    title: '5. Batch Actions & Audit Safety',
+    body: 'Select multiple applicants with the checkboxes to reveal the bottom action bar for bulk approval or rejection. Every PDF export and decision is recorded in the audit log.',
+  },
+];
+
 export default function AdminPage() {
   const [applications, setApplications] = useState<Application[]>([]);
   const [programmes, setProgrammes] = useState<Programme[]>([]);
@@ -58,6 +95,13 @@ export default function AdminPage() {
   const [bulkActionModal, setBulkActionModal] = useState<'approve' | 'reject' | null>(null);
   const [bulkNotes, setBulkNotes] = useState('');
   const [bulkFeedback, setBulkFeedback] = useState<BulkResult | null>(null);
+
+  // PDF Export states
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [exportFeedback, setExportFeedback] = useState<ExportFeedback | null>(null);
+
+  // Optional Guided Tour state (triggered manually only)
+  const [tourStep, setTourStep] = useState<number | null>(null);
 
   const loadData = useCallback(async (targetPage = 1) => {
     setLoading(true);
@@ -178,6 +222,100 @@ export default function AdminPage() {
     }
   };
 
+  // Export filtered admissions queue as formatted PDF report with college letterhead
+  const handleExportPdf = async () => {
+    if (isExportingPdf) return;
+    setIsExportingPdf(true);
+    setExportFeedback(null);
+
+    try {
+      const params = new URLSearchParams();
+      if (statusFilter !== 'All') params.append('status', statusFilter);
+      if (progFilter !== 'All') params.append('programmeId', progFilter);
+      if (search.trim()) params.append('search', search.trim());
+
+      const res = await fetch(`/api/applications/admin/export-pdf?${params.toString()}`, {
+        method: 'GET',
+      });
+
+      if (!res.ok) {
+        let message = 'Failed to generate PDF report.';
+        try {
+          const errData = await res.json();
+          if (errData?.error) message = errData.error;
+        } catch {
+          // keep fallback message
+        }
+        setExportFeedback({ type: 'error', message });
+        return;
+      }
+
+      const blob = await res.blob();
+      const disposition = res.headers.get('Content-Disposition') || '';
+      const nameMatch = disposition.match(/filename="?([^"]+)"?/i);
+      const fileName = nameMatch?.[1] || `Borabu-TTC-Admissions-Queue-${new Date().toISOString().slice(0, 10)}.pdf`;
+      const ref = res.headers.get('X-Report-Ref') || undefined;
+      const count = res.headers.get('X-Report-Count') || undefined;
+      const digest = res.headers.get('X-Report-Digest') || undefined;
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      setExportFeedback({
+        type: 'success',
+        message: `Downloaded ${fileName}`,
+        ref,
+        count,
+        digest,
+      });
+    } catch (err) {
+      console.error('PDF export error:', err);
+      setExportFeedback({
+        type: 'error',
+        message: 'A network error occurred while exporting the PDF report. Please try again.',
+      });
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
+  // Keyboard controls for optional guided tour
+  useEffect(() => {
+    if (tourStep === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setTourStep(null);
+      } else if (e.key === 'ArrowRight') {
+        setTourStep((prev) => (prev === null ? null : Math.min(TOUR_STEPS.length - 1, prev + 1)));
+      } else if (e.key === 'ArrowLeft') {
+        setTourStep((prev) => (prev === null ? null : Math.max(0, prev - 1)));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    const activeTarget = document.getElementById(TOUR_STEPS[tourStep].targetId);
+    if (activeTarget) {
+      activeTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [tourStep]);
+
+  const getTourHighlight = (id: string): React.CSSProperties => {
+    if (tourStep === null || TOUR_STEPS[tourStep].targetId !== id) return {};
+    return {
+      position: 'relative',
+      zIndex: 1050,
+      outline: '3px solid var(--accent-gold)',
+      outlineOffset: '4px',
+      borderRadius: 'var(--radius-lg)',
+    };
+  };
+
   const getStatusBadge = (status: string) => {
     const badges: Record<string, { bg: string; text: string; label: string }> = {
       draft: { bg: 'hsl(210, 16%, 93%)', text: 'var(--text-light)', label: 'Draft' },
@@ -199,10 +337,115 @@ export default function AdminPage() {
 
   return (
     <div style={{ position: 'relative', paddingBottom: selectedIds.length > 0 ? '110px' : '30px' }}>
-      <div style={{ marginBottom: '24px' }}>
-        <h1 style={{ fontSize: '28px' }}>Admissions Registry Queue</h1>
-        <p style={{ color: 'var(--text-light)', fontSize: '14px' }}>Evaluate applicant profiles and issue digital admission letters with batch actions.</p>
+      <div
+        style={{
+          marginBottom: '24px',
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: '16px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <div style={{ minWidth: '240px', flex: '1 1 320px' }}>
+          <h1 style={{ fontSize: '28px', margin: 0 }}>Admissions Registry Queue</h1>
+          <p style={{ color: 'var(--text-light)', fontSize: '14px', marginTop: '4px' }}>
+            Evaluate applicant profiles, issue digital admission letters, and export official letterhead PDF reports.
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', flexShrink: 0 }}>
+          <button
+            type="button"
+            id="take-tour-btn"
+            onClick={() => setTourStep(0)}
+            className="btn btn-secondary"
+            style={{ margin: 0, padding: '10px 16px', fontSize: '13px', whiteSpace: 'nowrap' }}
+          >
+            <Compass size={15} />
+            <span>Take a Tour</span>
+          </button>
+
+          <button
+            type="button"
+            id="export-pdf-report-btn"
+            onClick={handleExportPdf}
+            disabled={isExportingPdf || loading}
+            className="btn btn-primary"
+            style={{
+              margin: 0,
+              padding: '10px 18px',
+              fontSize: '13px',
+              background: 'var(--primary-navy)',
+              borderColor: 'var(--primary-navy)',
+              whiteSpace: 'nowrap',
+              ...getTourHighlight('export-pdf-report-btn'),
+            }}
+          >
+            {isExportingPdf ? <Loader2 size={15} className="animate-spin" /> : <FileDown size={15} />}
+            <span>
+              {isExportingPdf
+                ? 'Generating PDF...'
+                : `Export PDF Report${totalRecords > 0 ? ` (${totalRecords})` : ''}`}
+            </span>
+          </button>
+        </div>
       </div>
+
+      {/* PDF Export Status Banner */}
+      {exportFeedback && (
+        <div
+          role="status"
+          style={{
+            background: exportFeedback.type === 'success' ? 'hsl(142, 70%, 95%)' : 'hsl(0, 72%, 96%)',
+            border: `1px solid ${exportFeedback.type === 'success' ? 'hsl(142, 70%, 75%)' : 'hsl(0, 72%, 75%)'}`,
+            borderRadius: 'var(--radius-md)',
+            padding: '14px 18px',
+            marginBottom: '20px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '12px',
+            flexWrap: 'wrap',
+            boxShadow: 'var(--shadow-sm)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+            {exportFeedback.type === 'success' ? (
+              <CheckCircle2 size={18} style={{ color: 'hsl(142, 76%, 22%)', flexShrink: 0, marginTop: '2px' }} />
+            ) : (
+              <AlertCircle size={18} style={{ color: 'hsl(0, 72%, 35%)', flexShrink: 0, marginTop: '2px' }} />
+            )}
+            <div>
+              <div
+                style={{
+                  fontWeight: '700',
+                  fontSize: '14px',
+                  color: exportFeedback.type === 'success' ? 'hsl(142, 76%, 20%)' : 'hsl(0, 72%, 30%)',
+                }}
+              >
+                {exportFeedback.type === 'success'
+                  ? 'Official Letterhead PDF Report Exported'
+                  : 'PDF Export Failed'}
+              </div>
+              <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: 'var(--text-dark)' }}>
+                {exportFeedback.message}
+                {exportFeedback.ref ? ` · Ref: ${exportFeedback.ref}` : ''}
+                {exportFeedback.count !== undefined ? ` · ${exportFeedback.count} record(s)` : ''}
+                {exportFeedback.digest ? ` · SHA-256: ${exportFeedback.digest}` : ''}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setExportFeedback(null)}
+            className="btn btn-secondary"
+            style={{ padding: '6px 12px', fontSize: '12px', margin: 0 }}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Bulk Result Banner */}
       {bulkFeedback && (
@@ -238,32 +481,43 @@ export default function AdminPage() {
       )}
 
       {/* Stats row */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '20px', marginBottom: '30px' }}>
+      <div
+        id="tour-stats-strip"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+          gap: '20px',
+          marginBottom: '30px',
+          ...getTourHighlight('tour-stats-strip'),
+        }}
+      >
         <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-light)', padding: '20px', borderRadius: 'var(--radius-md)', borderLeft: '4px solid var(--accent-gold)' }}>
           <div style={{ fontSize: '12px', color: 'var(--text-light)', fontWeight: '600' }}>ACTIVE FILTERED</div>
-          <h2 style={{ fontSize: '28px', margin: '4px 0 0', color: 'var(--text-dark)' }}>{totalRecords}</h2>
+          <h2 style={{ fontSize: '28px', margin: '4px 0 0', color: 'var(--text-dark)', fontVariantNumeric: 'tabular-nums' }}>{totalRecords}</h2>
         </div>
         <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-light)', padding: '20px', borderRadius: 'var(--radius-md)', borderLeft: '4px solid var(--accent-teal)' }}>
           <div style={{ fontSize: '12px', color: 'var(--text-light)', fontWeight: '600' }}>SELECTED IN QUEUE</div>
-          <h2 style={{ fontSize: '28px', margin: '4px 0 0', color: selectedIds.length > 0 ? 'var(--primary-blue)' : 'var(--text-dark)' }}>
+          <h2 style={{ fontSize: '28px', margin: '4px 0 0', color: selectedIds.length > 0 ? 'var(--primary-blue)' : 'var(--text-dark)', fontVariantNumeric: 'tabular-nums' }}>
             {selectedIds.length}
           </h2>
         </div>
         <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-light)', padding: '20px', borderRadius: 'var(--radius-md)', borderLeft: '4px solid var(--primary-blue)' }}>
           <div style={{ fontSize: '12px', color: 'var(--text-light)', fontWeight: '600' }}>PAGES TOTAL</div>
-          <h2 style={{ fontSize: '28px', margin: '4px 0 0', color: 'var(--text-dark)' }}>{totalPages}</h2>
+          <h2 style={{ fontSize: '28px', margin: '4px 0 0', color: 'var(--text-dark)', fontVariantNumeric: 'tabular-nums' }}>{totalPages}</h2>
         </div>
       </div>
 
       {/* Filter and Search Panel */}
-      <div 
-        style={{ 
-          background: 'var(--bg-card)', 
-          border: '1px solid var(--border-light)', 
-          padding: '20px', 
-          borderRadius: 'var(--radius-lg)', 
+      <div
+        id="tour-filter-panel"
+        style={{
+          background: 'var(--bg-card)',
+          border: '1px solid var(--border-light)',
+          padding: '20px',
+          borderRadius: 'var(--radius-lg)',
           marginBottom: '30px',
-          boxShadow: 'var(--shadow-sm)'
+          boxShadow: 'var(--shadow-sm)',
+          ...getTourHighlight('tour-filter-panel'),
         }}
       >
         <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
@@ -312,16 +566,26 @@ export default function AdminPage() {
             🔍 Query
           </button>
         </form>
+        <div style={{ marginTop: '12px', fontSize: '12px', color: 'var(--text-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+          <span>
+            PDF export includes <strong>all {totalRecords} matching record{totalRecords === 1 ? '' : 's'}</strong> across every page in A4 landscape with official letterhead.
+          </span>
+          <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+            Page {page} of {Math.max(1, totalPages)}
+          </span>
+        </div>
       </div>
 
       {/* Queue Table */}
-      <div 
-        style={{ 
-          background: 'var(--bg-card)', 
-          border: '1px solid var(--border-light)', 
-          borderRadius: 'var(--radius-lg)', 
+      <div
+        id="tour-queue-table"
+        style={{
+          background: 'var(--bg-card)',
+          border: '1px solid var(--border-light)',
+          borderRadius: 'var(--radius-lg)',
           boxShadow: 'var(--shadow-sm)',
-          overflow: 'hidden'
+          overflow: 'hidden',
+          ...getTourHighlight('tour-queue-table'),
         }}
       >
         {loading ? (
@@ -337,7 +601,7 @@ export default function AdminPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
               <thead>
                 <tr style={{ background: 'var(--primary-navy)', color: 'white' }}>
-                  <th style={{ width: '44px', padding: '12px 14px', textAlign: 'center' }}>
+                  <th id="tour-select-all-hint" style={{ width: '44px', padding: '12px 14px', textAlign: 'center', ...getTourHighlight('tour-select-all-hint') }}>
                     <input
                       type="checkbox"
                       id="select-all-queue-checkbox"
@@ -693,6 +957,101 @@ export default function AdminPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Optional User-Triggered Guided Tour Card */}
+      {tourStep !== null && (
+        <>
+          <div
+            onClick={() => setTourStep(null)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(14, 26, 37, 0.45)',
+              zIndex: 1040,
+            }}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="guided-tour-title"
+            style={{
+              position: 'fixed',
+              bottom: '24px',
+              right: '24px',
+              width: 'min(400px, calc(100vw - 32px))',
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border-light)',
+              borderTop: '3px solid var(--accent-gold)',
+              borderRadius: 'var(--radius-lg)',
+              boxShadow: '0 16px 40px rgba(15, 23, 42, 0.25)',
+              padding: '20px',
+              zIndex: 1200,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <span style={{ fontSize: '11.5px', fontWeight: '700', color: 'var(--accent-gold-text)', letterSpacing: '0.02em' }}>
+                Guided Tour · Step {tourStep + 1} of {TOUR_STEPS.length}
+              </span>
+              <button
+                type="button"
+                aria-label="Close guided tour"
+                onClick={() => setTourStep(null)}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--text-light)',
+                  cursor: 'pointer',
+                  padding: '4px',
+                  display: 'inline-flex',
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <h3 id="guided-tour-title" style={{ margin: '0 0 8px', fontSize: '17px', color: 'var(--primary-navy)' }}>
+              {TOUR_STEPS[tourStep].title}
+            </h3>
+            <p style={{ margin: '0 0 18px', fontSize: '13.5px', color: 'var(--text-main)', lineHeight: 1.55 }}>
+              {TOUR_STEPS[tourStep].body}
+            </p>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+              <button
+                type="button"
+                onClick={() => setTourStep((prev) => (prev !== null && prev > 0 ? prev - 1 : prev))}
+                disabled={tourStep === 0}
+                className="btn btn-secondary"
+                style={{ padding: '7px 12px', fontSize: '12.5px', margin: 0 }}
+              >
+                <ChevronLeft size={14} />
+                <span>Previous</span>
+              </button>
+
+              {tourStep < TOUR_STEPS.length - 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setTourStep((prev) => (prev !== null ? prev + 1 : null))}
+                  className="btn btn-primary"
+                  style={{ padding: '7px 14px', fontSize: '12.5px', margin: 0 }}
+                >
+                  <span>Next</span>
+                  <ChevronRight size={14} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setTourStep(null)}
+                  className="btn btn-primary"
+                  style={{ padding: '7px 16px', fontSize: '12.5px', margin: 0, background: 'var(--primary-navy)', borderColor: 'var(--primary-navy)' }}
+                >
+                  Finish Tour
+                </button>
+              )}
+            </div>
+          </div>
+        </>
       )}
     </div>
   );
