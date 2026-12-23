@@ -42,7 +42,7 @@ export async function POST(req: Request) {
 
     if (!user) {
       return NextResponse.json(
-        { error: 'Invalid email or password.' },
+        { error: 'Invalid email or password. If you have not registered yet, please create an account first.' },
         { status: 401 }
       );
     }
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
     const isMatch = comparePassword(password, user.passwordHash);
     if (!isMatch) {
       return NextResponse.json(
-        { error: 'Invalid email or password.' },
+        { error: 'Invalid email or password. If you have not registered yet, please create an account first.' },
         { status: 401 }
       );
     }

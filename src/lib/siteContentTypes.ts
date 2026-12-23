@@ -413,15 +413,15 @@ export const DEFAULT_GALLERY_ITEMS: GalleryEntry[] = [
     description:
       'Collaborative teaching clinics where student-teachers refine classroom delivery and peer-reviewed lesson plans.',
     category: 'Classrooms & Pedagogy',
-    imageUrl: '/images/micro-teaching.jpg',
+    imageUrl: '/images/micro-teaching.jpg?v=2',
   },
   {
     id: 'gal-4',
-    title: 'Modern Library & Resource Center',
+    title: 'College Library & Resource Center',
     description:
-      'Teacher-education reference volumes, KICD curriculum designs, and quiet study halls for trainees.',
+      'Teacher-education reference volumes, KICD curriculum designs, and quiet study tables for trainees.',
     category: 'Academic Facility',
-    imageUrl: '/images/library-center.jpg',
+    imageUrl: '/images/library-center.jpg?v=2',
   },
   {
     id: 'gal-5',
@@ -429,7 +429,7 @@ export const DEFAULT_GALLERY_ITEMS: GalleryEntry[] = [
     description:
       'Desktop workstations for digital pedagogy, instructional media design, and online assessments.',
     category: 'Digital Learning',
-    imageUrl: '/images/ict-lab.jpg',
+    imageUrl: '/images/ict-lab.jpg?v=2',
   },
   {
     id: 'gal-6',
@@ -437,15 +437,15 @@ export const DEFAULT_GALLERY_ITEMS: GalleryEntry[] = [
     description:
       'Hands-on laboratory benches with optical microscopes and apparatus for practical science instruction.',
     category: 'Academics',
-    imageUrl: '/images/science-lab.jpg',
+    imageUrl: '/images/science-lab.jpg?v=2',
   },
   {
     id: 'gal-7',
     title: 'Athletics Track & Sports Grounds',
     description:
-      'Outdoor sports pitches supporting KTTCA athletics, football, hockey, volleyball, and netball.',
+      'Grass and red-earth murram athletics track and football pitch supporting KTTCA athletics, football, hockey, volleyball, and netball.',
     category: 'Student Life',
-    imageUrl: '/images/sports-grounds.jpg',
+    imageUrl: '/images/sports-grounds.jpg?v=2',
   },
   {
     id: 'gal-8',
@@ -453,7 +453,7 @@ export const DEFAULT_GALLERY_ITEMS: GalleryEntry[] = [
     description:
       'Celebrating accredited Diploma and Certificate educators entering national classroom service.',
     category: 'Graduation',
-    imageUrl: '/images/graduation-ceremony.jpg',
+    imageUrl: '/images/graduation-ceremony.jpg?v=2',
   },
 ];
 
