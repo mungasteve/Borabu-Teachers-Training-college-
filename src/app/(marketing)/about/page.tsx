@@ -1,96 +1,113 @@
 import { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Target, Eye, Award, ArrowRight } from 'lucide-react';
-
-import campusHeroImg from '@/assets/images/campus_hero_exterior_1793627510692.jpg';
-import graduationImg from '@/assets/images/college_graduation_ceremony_1793627517314.jpg';
+import { Target, Eye, Award, ArrowRight, UserRound } from 'lucide-react';
+import { COLLEGE_INFO } from '@/lib/collegeInfo';
 
 export const metadata: Metadata = {
   title: 'About the College',
-  description: 'Learn about the history, vision, mission, pedagogical mandate, and administrative leadership of Borabu Teachers Training College (BTTC).',
+  description:
+    'Learn about the history, vision, mission, pedagogical mandate, and administrative hierarchy of Borabu Teachers Training College (BTTC).',
 };
 
-export default function AboutPage() {
-  const leaders = [
-    {
-      initials: 'GO',
-      name: 'Dr. George Ondieki',
-      role: 'Chief Principal',
-      unit: 'Secretary to Board of Governors & Accounting Officer',
-      bio: 'Provides executive strategic leadership, institutional policy governance, and serves as primary liaison with the Ministry of Education, TSC, and educational partners.',
-      accent: 'var(--primary-navy)',
-    },
-    {
-      initials: 'AN',
-      name: 'Agnes Nyaboke',
-      role: 'Deputy Principal (Academics)',
-      unit: 'Curriculum Implementation & Academic Affairs',
-      bio: 'Supervises instructional timetabling, academic departments, micro-teaching laboratories, continuous assessment moderation, and KNEC examination standards.',
-      accent: 'var(--primary-blue)',
-    },
-    {
-      initials: 'FM',
-      name: 'Francis Mogaka',
-      role: 'Deputy Principal (Administration)',
-      unit: 'Operations, HR & Institutional Development',
-      bio: 'Coordinates non-teaching personnel, campus security, infrastructural expansions, boarding facilities, procurement, and physical asset management.',
-      accent: 'var(--accent-gold)',
-    },
-    {
-      initials: 'NK',
-      name: 'Nancy Kemunto',
-      role: 'College Registrar',
-      unit: 'Admissions & Academic Records Office',
-      bio: 'Leads student intake, verification of KCSE credentials, issuance of official digital admission letters, registration registers, and transcript archiving.',
-      accent: 'var(--accent-teal)',
-    },
-    {
-      initials: 'PN',
-      name: 'Peter Nyakundi',
-      role: 'Dean of Teaching Practicum',
-      unit: 'School Attachment & Practicum Placement',
-      bio: 'Coordinates trainee school attachments across partner primary and junior schools, manages field supervisor assessment panels, and oversees micro-teaching clinics.',
-      accent: '#4338ca',
-    },
-    {
-      initials: 'DO',
-      name: 'David Omwansa',
-      role: 'Dean of Trainee Welfare',
-      unit: 'Student Life, Boarding & Guidance',
-      bio: 'Oversees trainee affairs, hostel accommodation, student council governance, sports and clubs, guidance and counseling, and chaplaincy services.',
-      accent: '#0f766e',
-    },
-  ];
+const HIERARCHY_LEVELS = [
+  {
+    tier: 'Executive Governance',
+    roles: [
+      {
+        office: 'Board of Governors (BoG)',
+        nameStatus: 'Official Roster Updating',
+        unit: 'Institutional Policy, Oversight & Strategic Direction',
+        bio: 'Provides statutory governance oversight, approves college budgets and capital projects, and monitors academic and procurement compliance.',
+      },
+      {
+        office: 'Office of the Chief Principal',
+        nameStatus: 'Name & Portrait Pending Official Release',
+        unit: 'Secretary to the Board of Governors & Accounting Officer',
+        bio: 'Provides executive leadership, institutional accountability, procurement authorization, and primary liaison with the Ministry of Education and TSC.',
+      },
+    ],
+  },
+  {
+    tier: 'Senior Management',
+    roles: [
+      {
+        office: 'Deputy Principal (Academics)',
+        nameStatus: 'Name & Portrait Pending Official Release',
+        unit: 'Curriculum Implementation, Timetabling & KNEC Standards',
+        bio: 'Supervises academic departments, micro-teaching clinics, continuous assessment moderation, and DPTE/DECTE/DSTE examination delivery.',
+      },
+      {
+        office: 'Deputy Principal (Administration)',
+        nameStatus: 'Name & Portrait Pending Official Release',
+        unit: 'Operations, Human Resources & Campus Infrastructure',
+        bio: 'Oversees support staff, campus security, boarding facilities, maintenance works, and physical asset stewardship.',
+      },
+      {
+        office: 'College Registrar',
+        nameStatus: 'Name & Portrait Pending Official Release',
+        unit: 'Admissions, Student Records & Academic Clearance',
+        bio: 'Coordinates online and KUCCPS admissions, credential verification, student registration, admission letters, and trainee clearance.',
+      },
+      {
+        office: 'Finance Officer / Bursar',
+        nameStatus: 'Name & Portrait Pending Official Release',
+        unit: 'Accounts, Fee Receipting & Financial Reporting',
+        bio: 'Manages tuition and boarding collections through Equity Bank and M-Pesa Paybill, prepares fee statements, and oversees supplier payments.',
+      },
+    ],
+  },
+  {
+    tier: 'Academic, Welfare & Support Offices',
+    roles: [
+      {
+        office: 'Procurement & Supply Chain Officer',
+        nameStatus: 'Name & Portrait Pending Official Release',
+        unit: 'Tendering, Pre-qualification & PPADA Compliance',
+        bio: 'Publishes official tender advertisements, manages the Tender Box, coordinates evaluation committees, and maintains supplier registers.',
+      },
+      {
+        office: 'Dean of Teaching Practicum',
+        nameStatus: 'Name & Portrait Pending Official Release',
+        unit: 'School Attachment & Supervision Panels',
+        bio: 'Coordinates trainee teaching practice placements across partner schools, practicum assessment books, and field supervision.',
+      },
+      {
+        office: 'Dean of Trainee Welfare',
+        nameStatus: 'Name & Portrait Pending Official Release',
+        unit: 'Hostels, Student Council, Sports & Guidance',
+        bio: 'Oversees residential hostels, catering liaison, student council governance, KTTCA athletics, clubs, and trainee counseling.',
+      },
+      {
+        office: 'Heads of Academic Departments (HoDs)',
+        nameStatus: 'Full Directory Updating Upon Resumption',
+        unit: 'Education, Languages, Sciences, Mathematics, ICT & Creative Arts',
+        bio: 'Lead subject pedagogy, laboratory and curriculum resources, departmental clearance, and internal academic quality assurance.',
+      },
+    ],
+  },
+];
 
+export default function AboutPage() {
   return (
-    <div className="container" style={{ padding: '64px 24px 84px', maxWidth: '1160px' }}>
-      <header className="section-header" style={{ marginBottom: '48px' }}>
+    <div className="container page-shell" style={{ maxWidth: '1180px' }}>
+      <header className="section-header" style={{ marginBottom: '44px' }}>
         <span className="section-tag">Our History &amp; Mandate</span>
         <h1 className="section-title">About Borabu Teachers Training College</h1>
         <p className="section-desc">
-          Established to prepare competent, ethical, and transformative educators equipped with
-          pedagogical mastery, Competency-Based Curriculum (CBC) expertise, and strong professional ethics.
+          A public teacher education institution preparing competent, ethical, and transformative
+          educators equipped with Competency-Based Curriculum (CBC) mastery and classroom leadership.
         </p>
       </header>
 
-      {/* History & Campus Photography Split */}
-      <section
-        className="about-split-grid"
-        style={{
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border-light)',
-          padding: '36px',
-          borderRadius: 'var(--radius-lg)',
-          marginBottom: '44px',
-        }}
-      >
+      {/* History & Authentic Campus Photography Split */}
+      <section className="about-split-grid card" style={{ padding: '32px', marginBottom: '44px' }}>
         <div style={{ lineHeight: 1.7 }}>
           <h2
             style={{
-              fontSize: '25px',
+              fontSize: '24px',
               marginBottom: '16px',
-              borderBottom: '2px solid var(--primary-light)',
+              borderBottom: '1px solid var(--border-light)',
               paddingBottom: '10px',
               color: 'var(--primary-navy)',
             }}
@@ -100,61 +117,38 @@ export default function AboutPage() {
           <p style={{ color: 'var(--text-main)', fontSize: '15px', marginBottom: '14px' }}>
             <strong>Borabu Teachers Training College (BTTC)</strong> is a public teacher education
             institution situated in Borabu Constituency, Nyamira County, Kenya. Registered under the
-            Ministry of Education and aligned with the Teachers Service Commission (TSC) and the Kenya
-            Institute of Curriculum Development (KICD), the college prepares qualified educators for
-            primary and early childhood classrooms across Kenya.
+            Ministry of Education and aligned with the Teachers Service Commission (TSC) and the
+            Kenya Institute of Curriculum Development (KICD), the college prepares qualified
+            educators for primary and early childhood classrooms across Kenya.
           </p>
           <p style={{ color: 'var(--text-main)', fontSize: '15px', marginBottom: '14px' }}>
-            BTTC leads in implementing Competency-Based Teacher Education (CBTE), offering the{' '}
+            BTTC implements Competency-Based Teacher Education (CBTE), offering the{' '}
             <strong>Diploma in Primary Teacher Education (DPTE)</strong>,{' '}
-            <strong>Diploma in Early Childhood Teacher Education (DECTE)</strong>, Upgrade Diploma
-            programmes for practicing P1 and ECDE teachers, and Special Needs Education pathways.
+            <strong>Diploma in Early Childhood Teacher Education (DECTE)</strong>,{' '}
+            <strong>DTE</strong>, Upgrade Diploma pathways for practicing P1 and ECDE teachers, and
+            Special Needs Education programmes.
           </p>
           <p style={{ color: 'var(--text-main)', fontSize: '15px' }}>
-            Located off the Kisii–Kericho highway near Kebirigo Town, the campus features dedicated
-            micro-teaching clinics, modern science and ICT hubs, creative arts studios, and active
-            practicum partnerships across Nyanza, Rift Valley, and Western regions.
+            Official Postal Address: <strong>{COLLEGE_INFO.postalAddress}</strong>.
           </p>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div
-            style={{
-              position: 'relative',
-              width: '100%',
-              aspectRatio: '16 / 10',
-              borderRadius: 'var(--radius-md)',
-              overflow: 'hidden',
-              background: 'var(--primary-navy)',
-              border: '1px solid var(--border-light)',
-            }}
-          >
+          <div className="about-photo-frame">
             <Image
-              src={campusHeroImg}
-              alt="Borabu TTC main academic complex in Nyamira County"
+              src={COLLEGE_INFO.officialPhotos.campusCompound}
+              alt="Borabu TTC main campus academic block and college bus"
               fill
-              sizes="(max-width: 1024px) 100vw, 40vw"
-              referrerPolicy="no-referrer"
+              sizes="(max-width: 1080px) 100vw, 42vw"
               style={{ objectFit: 'cover' }}
             />
           </div>
-          <div
-            style={{
-              position: 'relative',
-              width: '100%',
-              aspectRatio: '16 / 9',
-              borderRadius: 'var(--radius-md)',
-              overflow: 'hidden',
-              background: 'var(--primary-navy)',
-              border: '1px solid var(--border-light)',
-            }}
-          >
+          <div className="about-photo-frame">
             <Image
-              src={graduationImg}
-              alt="Graduating teacher trainees at Borabu Teachers Training College"
+              src={COLLEGE_INFO.officialPhotos.mainGate}
+              alt="Borabu TTC main entrance gate and perimeter wall"
               fill
-              sizes="(max-width: 1024px) 100vw, 40vw"
-              referrerPolicy="no-referrer"
+              sizes="(max-width: 1080px) 100vw, 42vw"
               style={{ objectFit: 'cover' }}
             />
           </div>
@@ -165,25 +159,13 @@ export default function AboutPage() {
       <section
         className="card-grid"
         style={{
-          gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
           gap: '24px',
-          marginBottom: '48px',
+          marginBottom: '52px',
         }}
       >
         <div className="card">
-          <div
-            style={{
-              width: '44px',
-              height: '44px',
-              borderRadius: 'var(--radius-sm)',
-              background: 'var(--primary-light)',
-              color: 'var(--primary-blue)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: '16px',
-            }}
-          >
+          <div className="card-icon" style={{ marginBottom: '16px' }}>
             <Target size={22} />
           </div>
           <h3 style={{ fontSize: '20px', marginBottom: '10px', color: 'var(--primary-navy)' }}>
@@ -196,19 +178,7 @@ export default function AboutPage() {
         </div>
 
         <div className="card">
-          <div
-            style={{
-              width: '44px',
-              height: '44px',
-              borderRadius: 'var(--radius-sm)',
-              background: 'var(--primary-light)',
-              color: 'var(--primary-blue)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: '16px',
-            }}
-          >
+          <div className="card-icon" style={{ marginBottom: '16px' }}>
             <Eye size={22} />
           </div>
           <h3 style={{ fontSize: '20px', marginBottom: '10px', color: 'var(--primary-navy)' }}>
@@ -221,19 +191,7 @@ export default function AboutPage() {
         </div>
 
         <div className="card">
-          <div
-            style={{
-              width: '44px',
-              height: '44px',
-              borderRadius: 'var(--radius-sm)',
-              background: 'var(--primary-light)',
-              color: 'var(--accent-gold-text)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: '16px',
-            }}
-          >
+          <div className="card-icon" style={{ marginBottom: '16px', color: 'var(--accent-gold-text)' }}>
             <Award size={22} />
           </div>
           <h3 style={{ fontSize: '20px', marginBottom: '10px', color: 'var(--primary-navy)' }}>
@@ -257,120 +215,69 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* Core Values */}
+      {/* Administrative Hierarchy */}
       <section style={{ marginBottom: '52px' }}>
-        <h2
-          style={{
-            fontSize: '24px',
-            marginBottom: '20px',
-            borderBottom: '2px solid var(--primary-light)',
-            paddingBottom: '10px',
-            color: 'var(--primary-navy)',
-          }}
-        >
-          Institutional Core Values
-        </h2>
-        <div
-          className="card-grid"
-          style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '20px' }}
-        >
-          <div className="card" style={{ padding: '24px' }}>
-            <h4 style={{ color: 'var(--primary-blue)', marginBottom: '8px', fontSize: '17px' }}>
-              01. Integrity &amp; Ethics
-            </h4>
-            <p style={{ fontSize: '13.5px', color: 'var(--text-light)', lineHeight: 1.55, margin: 0 }}>
-              Upholding honesty, accountability, and professional conduct across academic and public service.
-            </p>
-          </div>
-          <div className="card" style={{ padding: '24px' }}>
-            <h4 style={{ color: 'var(--primary-blue)', marginBottom: '8px', fontSize: '17px' }}>
-              02. Pedagogical Mastery
-            </h4>
-            <p style={{ fontSize: '13.5px', color: 'var(--text-light)', lineHeight: 1.55, margin: 0 }}>
-              Deep subject mastery paired with child-centered instructional methods and fair assessment.
-            </p>
-          </div>
-          <div className="card" style={{ padding: '24px' }}>
-            <h4 style={{ color: 'var(--primary-blue)', marginBottom: '8px', fontSize: '17px' }}>
-              03. Inclusivity &amp; Equity
-            </h4>
-            <p style={{ fontSize: '13.5px', color: 'var(--text-light)', lineHeight: 1.55, margin: 0 }}>
-              Supporting diverse learner needs, differentiated instruction, and Special Needs Education.
-            </p>
-          </div>
-          <div className="card" style={{ padding: '24px' }}>
-            <h4 style={{ color: 'var(--primary-blue)', marginBottom: '8px', fontSize: '17px' }}>
-              04. Digital Readiness
-            </h4>
-            <p style={{ fontSize: '13.5px', color: 'var(--text-light)', lineHeight: 1.55, margin: 0 }}>
-              Integrating practical ICT tools and instructional media into everyday classroom teaching.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* College Administration Structure */}
-      <section style={{ marginBottom: '52px' }}>
-        <div style={{ marginBottom: '26px' }}>
-          <span className="section-tag">Governance &amp; Leadership</span>
-          <h2 style={{ fontSize: '28px', color: 'var(--primary-navy)', marginTop: '4px', marginBottom: '8px' }}>
-            College Administration
+        <div style={{ marginBottom: '28px' }}>
+          <span className="section-tag">Governance &amp; Administrative Hierarchy</span>
+          <h2 style={{ fontSize: '28px', color: 'var(--primary-navy)', marginBottom: '8px' }}>
+            College Administration Structure
           </h2>
-          <p style={{ color: 'var(--text-light)', fontSize: '15px' }}>
-            Borabu Teachers Training College operates under an experienced academic and administrative
-            governance team.
+          <p style={{ color: 'var(--text-light)', fontSize: '15px', maxWidth: '72ch' }}>
+            Official full names and portraits for the Chief Principal, Deputy Principals, and
+            administrative officers will be published directly into this hierarchy once submitted
+            by the college administration upon resumption of term.
           </p>
         </div>
 
-        <div
-          className="card-grid"
-          style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}
-        >
-          {leaders.map((leader) => (
-            <div key={leader.name} className="card" style={{ borderTop: `3px solid ${leader.accent}` }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '14px' }}>
-                <div
-                  style={{
-                    width: '50px',
-                    height: '50px',
-                    borderRadius: 'var(--radius-sm)',
-                    background: leader.accent,
-                    color: '#ffffff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '16px',
-                    fontWeight: 700,
-                    fontFamily: 'var(--font-heading)',
-                    flexShrink: 0,
-                    letterSpacing: '0.04em',
-                  }}
-                >
-                  {leader.initials}
-                </div>
-                <div>
-                  <h3 style={{ fontSize: '18px', margin: 0, color: 'var(--text-dark)' }}>
-                    {leader.name}
-                  </h3>
-                  <span
-                    style={{
-                      fontSize: '12px',
-                      color: 'var(--primary-blue)',
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.04em',
-                    }}
-                  >
-                    {leader.role}
-                  </span>
-                </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
+          {HIERARCHY_LEVELS.map((group) => (
+            <div key={group.tier}>
+              <h3
+                style={{
+                  fontSize: '16px',
+                  color: 'var(--primary-blue)',
+                  marginBottom: '14px',
+                  paddingBottom: '8px',
+                  borderBottom: '1px solid var(--border-light)',
+                  fontFamily: 'var(--font-sans)',
+                  fontWeight: 700,
+                }}
+              >
+                {group.tier}
+              </h3>
+              <div
+                className="card-grid"
+                style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}
+              >
+                {group.roles.map((role) => (
+                  <div key={role.office} className="card hierarchy-card">
+                    <div className="hierarchy-card-head">
+                      <div className="hierarchy-avatar" aria-hidden="true">
+                        <UserRound size={24} />
+                      </div>
+                      <div>
+                        <h4 style={{ fontSize: '17px', margin: 0, color: 'var(--primary-navy)' }}>
+                          {role.office}
+                        </h4>
+                        <p className="hierarchy-pending-note">{role.nameStatus}</p>
+                      </div>
+                    </div>
+                    <p
+                      style={{
+                        fontSize: '12.5px',
+                        fontWeight: 600,
+                        color: 'var(--primary-blue)',
+                        marginBottom: '8px',
+                      }}
+                    >
+                      {role.unit}
+                    </p>
+                    <p style={{ fontSize: '13.5px', color: 'var(--text-main)', lineHeight: 1.55, margin: 0 }}>
+                      {role.bio}
+                    </p>
+                  </div>
+                ))}
               </div>
-              <p style={{ fontStyle: 'italic', fontSize: '13px', color: 'var(--text-light)', marginBottom: '10px' }}>
-                {leader.unit}
-              </p>
-              <p style={{ fontSize: '13.5px', color: 'var(--text-main)', lineHeight: 1.55, margin: 0 }}>
-                {leader.bio}
-              </p>
             </div>
           ))}
         </div>
@@ -388,7 +295,7 @@ export default function AboutPage() {
         }}
       >
         <h2 style={{ fontSize: '28px', marginBottom: '12px', color: '#ffffff' }}>
-          Join Borabu Teachers Training College
+          Work or Study With Borabu TTC
         </h2>
         <p
           style={{
@@ -398,7 +305,8 @@ export default function AboutPage() {
             fontSize: '15px',
           }}
         >
-          Explore our accredited teacher education programmes and apply online for the upcoming academic intake.
+          Apply for our accredited teacher education programmes or view active procurement tender
+          notices published by the college.
         </p>
         <div style={{ display: 'flex', gap: '14px', justifyContent: 'center', flexWrap: 'wrap' }}>
           <Link
@@ -415,11 +323,11 @@ export default function AboutPage() {
             <ArrowRight size={15} />
           </Link>
           <Link
-            href="/programmes"
+            href="/tenders"
             className="btn btn-secondary"
             style={{ color: '#ffffff', borderColor: 'rgba(255, 255, 255, 0.4)', padding: '12px 22px' }}
           >
-            View Programmes
+            View Tender Notices
           </Link>
         </div>
       </section>

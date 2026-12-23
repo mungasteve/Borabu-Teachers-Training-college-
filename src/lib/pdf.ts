@@ -45,7 +45,7 @@ export async function generateAdmissionLetterPdf(
   doc.setFont('Helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(100, 116, 139);
-  doc.text('P.O. BOX 9 - 40506, Kebirigo, Kenya  |  Tel: 0746 211 764 | 0727 433 205', 15, 27);
+  doc.text('P.O. Box 110 - 40502, Nyansiongo, Kenya  |  Tel: 0746 211 764 | 0727 433 205', 15, 27);
   doc.text('Email: info@borabuttc.ac.ke  |  Website: www.borabuttc.ac.ke', 15, 32);
 
   // Decorative blue line
@@ -253,7 +253,7 @@ export async function generatePaymentReceiptPdf(
   doc.setFont('Helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(100, 116, 139);
-  doc.text('P.O. BOX 9 - 40506, Kebirigo, Kenya', 15, 27);
+  doc.text('P.O. Box 110 - 40502, Nyansiongo, Kenya', 15, 27);
   doc.text('Email: info@borabuttc.ac.ke  |  Tel: 0746 211 764 | 0727 433 205', 15, 31);
 
   doc.setDrawColor(20, 184, 166); // Teal accent line

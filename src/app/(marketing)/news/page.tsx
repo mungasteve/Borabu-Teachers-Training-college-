@@ -13,18 +13,24 @@ export default function NewsPage() {
       date: 'August 10, 2026',
       excerpt: 'Borabu Teachers Training College is officially welcoming applications for DPTE, DECTE, and CECTE. Eligible candidates are advised to apply via our newly launched digital applicant portal.',
       category: 'Admissions',
+      href: '/register',
+      cta: 'Apply Online',
     },
     {
-      title: 'College Launches Digital Admissions Portal',
+      title: 'College Launches Digital Admissions & Tenders Portal',
       date: 'August 08, 2026',
-      excerpt: 'In line with national digitisation directives, we have launched our web-based admission system. Applicants can now receive instant eligibility pre-checks and retrieve formal QR-coded letters.',
+      excerpt: 'In line with national digitisation directives, we have launched our web-based admissions and procurement portal. Applicants can receive eligibility pre-checks and QR-coded letters, and bidders can view official tender notices.',
       category: 'Technology',
+      href: '/tenders',
+      cta: 'View Tenders Portal',
     },
     {
       title: 'Capacity Building Workshop for Primary School Educators',
       date: 'July 15, 2026',
       excerpt: 'Borabu TTC hosted over 200 local primary school heads and teachers for a pedagogical workshop focused on CBC assessment strategies and instructional design tools.',
       category: 'Workshops',
+      href: '/programmes',
+      cta: 'Explore Programmes',
     },
   ];
 
@@ -32,7 +38,7 @@ export default function NewsPage() {
     <div className="container" style={{ padding: '60px 20px', maxWidth: '800px' }}>
       <header className="section-header">
         <span className="section-tag">Updates</span>
-        <h1 className="section-title">College News & Events</h1>
+        <h1 className="section-title">College News &amp; Events</h1>
         <p className="section-desc">
           Get the latest information about administrative notices, academic results, and workshops.
         </p>
@@ -61,8 +67,8 @@ export default function NewsPage() {
             <h3 style={{ fontSize: '20px', marginBottom: '12px', color: 'var(--text-dark)' }}>{art.title}</h3>
             <p style={{ color: 'var(--text-main)', fontSize: '14px', marginBottom: '16px', lineHeight: '1.6' }}>{art.excerpt}</p>
             
-            <Link href="#" style={{ color: 'var(--primary-blue)', fontSize: '14px', fontWeight: '600' }}>
-              Read Full Notice &rarr;
+            <Link href={art.href} style={{ color: 'var(--primary-blue)', fontSize: '14px', fontWeight: '600' }}>
+              {art.cta} &rarr;
             </Link>
           </article>
         ))}

@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { MapPin, Mail, Phone, Clock, ExternalLink } from 'lucide-react';
-import campusHeroImg from '@/assets/images/campus_hero_exterior_1793627510692.jpg';
 
 export default function ContactPage() {
   const [formData, setFormData] = useState({ name: '', email: '', subject: '', message: '' });
@@ -144,7 +143,7 @@ export default function ContactPage() {
                 <div>
                   <strong style={{ display: 'block', color: 'var(--text-dark)' }}>Physical Location</strong>
                   <span style={{ color: 'var(--text-light)' }}>
-                    Nyamira County, off Kisii–Kericho Highway, alight at Nyangoge near Kebirigo Town
+                    Borabu Constituency, Nyamira County, Kenya (off Kisii–Kericho Highway)
                   </span>
                 </div>
               </li>
@@ -153,7 +152,7 @@ export default function ContactPage() {
                 <div>
                   <strong style={{ display: 'block', color: 'var(--text-dark)' }}>Postal &amp; Official Email</strong>
                   <span style={{ color: 'var(--text-light)' }}>
-                    P.O. BOX 9 - 40506, Kebirigo &bull; info@borabuttc.ac.ke
+                    P.O. Box 110 - 40502, Nyansiongo &bull; info@borabuttc.ac.ke
                   </span>
                 </div>
               </li>
@@ -188,13 +187,12 @@ export default function ContactPage() {
               border: '1px solid var(--border-light)',
             }}
           >
-            <div style={{ position: 'relative', height: '175px', width: '100%' }}>
+            <div style={{ position: 'relative', height: '190px', width: '100%' }}>
               <Image
-                src={campusHeroImg}
-                alt="Borabu TTC campus near Kebirigo Town, Nyamira County"
+                src="/assets/aistudio/bttc_2_593c9095.jpeg"
+                alt="Borabu TTC main entrance gate and perimeter wall in Nyamira County"
                 fill
                 sizes="(max-width: 1024px) 100vw, 38vw"
-                referrerPolicy="no-referrer"
                 style={{ objectFit: 'cover' }}
               />
             </div>
@@ -203,10 +201,10 @@ export default function ContactPage() {
                 Visiting the Campus
               </h3>
               <p style={{ color: 'rgba(255, 255, 255, 0.78)', fontSize: '13.5px', lineHeight: 1.55, marginBottom: '14px' }}>
-                Situated along the Kisii–Kericho corridor at Nyangoge junction near Kebirigo Town, Nyamira County.
+                Situated in Borabu, Nyamira County (P.O. Box 110 - 40502, Nyansiongo).
               </p>
               <a
-                href="https://maps.google.com/?q=Kebirigo+Nyamira+Kenya"
+                href="https://maps.google.com/?q=Borabu+Teachers+Training+College+Nyamira"
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{

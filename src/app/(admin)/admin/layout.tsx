@@ -105,6 +105,22 @@ export default async function AdminLayout({
           </Link>
 
           <Link 
+            href="/admin/tenders" 
+            className="btn portal-nav-link" 
+            style={{ 
+              justifyContent: 'flex-start', 
+              padding: '10px 14px', 
+              fontSize: '13px',
+              border: 'none',
+              background: 'transparent',
+              color: 'var(--text-dark)',
+              textAlign: 'left'
+            }}
+          >
+            📢 Tender Notices
+          </Link>
+
+          <Link 
             href="/admin/tickets" 
             className="btn portal-nav-link" 
             style={{ 

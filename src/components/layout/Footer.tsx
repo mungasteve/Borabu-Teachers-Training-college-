@@ -64,6 +64,16 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/tenders" className="footer-link">
+                  Tenders &amp; Procurement
+                </Link>
+              </li>
+              <li>
+                <Link href="/clearance" className="footer-link">
+                  Student Clearance Form
+                </Link>
+              </li>
+              <li>
                 <Link href="/gallery" className="footer-link">
                   Campus Gallery
                 </Link>
@@ -90,10 +100,10 @@ export default function Footer() {
             <h4>Contact Info</h4>
             <ul className="footer-links" style={{ color: 'rgba(255,255,255,0.65)', fontSize: '14px' }}>
               <li style={{ marginBottom: '10px' }}>
-                <strong>Location:</strong> Nyamira County, off Kisii – Kericho highway, Alight at Nyangoge, Near Kebirigo Town
+                <strong>Location:</strong> Borabu, Nyamira County, off Kisii – Kericho highway
               </li>
               <li style={{ marginBottom: '10px' }}>
-                <strong>Address:</strong> P.O. BOX 9 - 40506, Kebirigo
+                <strong>Address:</strong> P.O. Box 110 - 40502, Nyansiongo
               </li>
               <li style={{ marginBottom: '10px' }}>
                 <strong>Phone:</strong> 0746 211 764 | 0727 433 205

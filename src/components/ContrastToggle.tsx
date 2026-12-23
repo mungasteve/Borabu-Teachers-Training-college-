@@ -34,22 +34,7 @@ export default function ContrastToggle() {
       title={contrast ? 'Switch to Standard Theme' : 'Switch to High Contrast Mode'}
       aria-label={contrast ? 'Switch to Standard Theme' : 'Switch to High Contrast Mode'}
       aria-pressed={contrast}
-      style={{
-        width: '38px',
-        height: '38px',
-        padding: 0,
-        margin: 0,
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: 'var(--radius-sm)',
-        border: contrast ? '2px solid var(--primary-blue)' : '1px solid var(--border-light)',
-        background: contrast ? 'var(--primary-light)' : 'transparent',
-        color: 'var(--text-dark)',
-        cursor: 'pointer',
-        flexShrink: 0,
-        transition: 'var(--transition-fast)',
-      }}
+      className={`contrast-toggle-btn ${contrast ? 'active' : ''}`}
     >
       <SunMoon size={18} strokeWidth={2} />
     </button>

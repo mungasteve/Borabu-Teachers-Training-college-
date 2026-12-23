@@ -1239,7 +1239,7 @@ export default function ApplicationWizardPage() {
                               checked={manualMethod === 'bank'}
                               onChange={() => setManualMethod('bank')}
                             />
-                            <span>Co-op Bank Deposit Slip</span>
+                            <span>Equity Bank Deposit Slip</span>
                           </label>
                         </div>
                       </div>

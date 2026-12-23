@@ -3,8 +3,8 @@ import { NextResponse } from 'next/server';
 
 const BTTC_KNOWLEDGE_BASE = `
 You are the official Borabu Teachers Training College (BTTC) Academic & Admissions AI Advisor.
-Location: Nyamira County, Kenya (Near Kebirigo Town, Alight at Nyangoge off Kisii - Kericho highway).
-Postal Address: P.O. BOX 9 - 40506, Kebirigo.
+Location: Nyamira County, Kenya (Borabu, off Kisii - Kericho highway).
+Postal Address: P.O. Box 110 - 40502, Nyansiongo.
 Contact Phone: 0746 211 764 / 0727 433 205.
 Email: info@borabuttc.ac.ke
 
@@ -33,13 +33,15 @@ KEY ACADEMIC PROGRAMMES & ENTRY REQUIREMENTS:
    - Minimum Requirement: KCSE Mean Grade D+ (Plus) or D (Plain) with recognized bridging.
    - Duration: 1 to 2 Years.
 
-FEES STRUCTURE & PAYMENT METHODS:
-- Tuition Fees: Approx KES 28,000 to KES 34,500 per term depending on residential/boarding status.
-- Government-sponsored (KUCCPS) students receive tuition subsidies as per Ministry capitation.
-- Application / Processing Fee: KES 1,000 (Non-refundable).
+FEES STRUCTURE & PAYMENT METHODS (Official Annex 5: DPTE & DTE 2025/2026):
+- Year 1 Grand Total: KES 97,476 (Term 1: 54,976 | Term 2: 31,500 | Term 3: 11,000)
+- Year 2 Grand Total: KES 68,076 (Term 1: 32,076 | Term 2: 25,000 | Term 3: 11,000)
+- Year 3 Grand Total: KES 48,076 (Term 1: 48,076)
+- Admission Fee: KES 1,000.
 - Payment Channels:
-  - M-Pesa STK Push / Paybill: Paybill Business No: 522123, Account: BTTC-[Applicant ID / Name]
-  - Bank Deposit: Co-operative Bank of Kenya, Account Number: 01129482716400, Account Name: Borabu Teachers Training College.
+  - M-Pesa Paybill: Business No: 247247, Account: 816552#ADM.NO
+  - Bank Deposit: Equity Bank, Keroka Branch, Account Number: 1240284816552, Account Name: Borabu Teachers Training College.
+- Tender Advertisements are published at /tenders and Student Clearance Forms at /clearance.
 
 ADMISSIONS & APPLICATION PROCESS:
 1. Register an account with Email & Phone on the BTTC Portal.
@@ -72,7 +74,7 @@ function getFallbackResponse(query: string): string {
   }
 
   if (q.includes('fee') || q.includes('cost') || q.includes('mpesa') || q.includes('pay') || q.includes('bank')) {
-    return `### 💳 BTTC Fees & Payment Channels\n\n- **Application Fee:** **KES 1,000** (Payable during application submit via STK Push or Bank Slip).\n- **Term Tuition:** Approx **KES 28,000 – KES 34,500** per term (varies by boarding/day status).\n\n**Official Payment Channels:**\n1. **M-Pesa STK Push:** Integrated directly inside your application wizard (Step 5).\n2. **M-Pesa Paybill:** Business No: **522123**, Account: \`BTTC-[Your Name/ID]\`\n3. **Bank Deposit:** Co-operative Bank, Acc: **01129482716400**, Borabu Teachers Training College.`;
+    return `### BTTC Official Fees (Annex 5: DPTE & DTE 2025/2026)\n\n- **Year 1 Grand Total:** **KES 97,476** (T1: 54,976 | T2: 31,500 | T3: 11,000)\n- **Year 2 Grand Total:** **KES 68,076** (T1: 32,076 | T2: 25,000 | T3: 11,000)\n- **Year 3 Grand Total:** **KES 48,076** (Term 1)\n\n**Official Payment Channels:**\n1. **M-Pesa Paybill:** Business No: **247247**, Account: \`816552#ADM.NO\`\n2. **Bank Deposit:** Equity Bank, Keroka Branch, Acc: **1240284816552**, Borabu Teachers Training College.`;
   }
 
   if (q.includes('document') || q.includes('upload') || q.includes('require')) {

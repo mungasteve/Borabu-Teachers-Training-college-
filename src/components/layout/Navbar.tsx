@@ -95,12 +95,14 @@ export default function Navbar() {
   const primaryNavLinks = [
     { href: '/programmes', label: 'Programmes' },
     { href: '/admissions', label: 'Admissions' },
-    { href: '/fees', label: 'Fee Structure' },
-    { href: '/gallery', label: 'Campus Life' },
+    { href: '/fees', label: 'Fees' },
+    { href: '/tenders', label: 'Tenders' },
     { href: '/about', label: 'About' },
   ];
 
   const secondaryNavLinks = [
+    { href: '/clearance', label: 'Student Clearance Form' },
+    { href: '/gallery', label: 'Campus Gallery' },
     { href: '/news', label: 'News & Notices' },
     { href: '/faqs', label: 'Admissions FAQs' },
     { href: '/verify/check', label: 'Verify Letter' },
@@ -109,8 +111,17 @@ export default function Navbar() {
 
   const allMobileLinks = [
     { href: '/', label: 'Home' },
-    ...primaryNavLinks,
-    ...secondaryNavLinks,
+    { href: '/programmes', label: 'Programmes' },
+    { href: '/admissions', label: 'Admissions' },
+    { href: '/fees', label: 'Fees Structure' },
+    { href: '/tenders', label: 'Tenders & Procurement' },
+    { href: '/clearance', label: 'Student Clearance Form' },
+    { href: '/gallery', label: 'Campus Gallery' },
+    { href: '/about', label: 'About the College' },
+    { href: '/news', label: 'News & Notices' },
+    { href: '/faqs', label: 'Admissions FAQs' },
+    { href: '/verify/check', label: 'Verify Letter' },
+    { href: '/contact', label: 'Contact Us' },
   ];
 
   const isMoreActive = secondaryNavLinks.some((item) => isLinkActive(item.href) === 'active');
@@ -121,7 +132,7 @@ export default function Navbar() {
         {/* Zone 1: Clean Single-Line Brand Wordmark */}
         <Link href="/" className="logo-link" id="nav-brand-logo">
           <div className="logo-icon" aria-hidden="true">B</div>
-          <span className="logo-title">BORABU TTC</span>
+          <span className="logo-title">Borabu TTC</span>
         </Link>
 
         {/* Zone 2: Concise Primary Navigation */}
@@ -147,10 +158,7 @@ export default function Navbar() {
                 <span>Resources</span>
                 <ChevronDown
                   size={15}
-                  style={{
-                    transform: moreOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                    transition: 'transform 0.15s ease',
-                  }}
+                  className={`nav-chevron ${moreOpen ? 'open' : ''}`}
                 />
               </button>
 
@@ -177,14 +185,11 @@ export default function Navbar() {
         {/* Zone 3: Compact Utility & Single Primary CTA */}
         <div className="nav-cta desktop-cta">
           <ContrastToggle />
-          {loading ? (
-            <span style={{ fontSize: '13px', color: 'var(--text-light)' }}>...</span>
-          ) : user ? (
+          {!loading && user ? (
             <>
               <Link
                 href={user.role === 'applicant' ? '/dashboard' : '/admin'}
-                className="btn btn-secondary"
-                style={{ padding: '8px 14px', fontSize: '13px' }}
+                className="btn btn-secondary nav-compact-btn"
                 id="nav-user-dashboard-btn"
               >
                 {user.role === 'applicant' ? 'Portal' : 'Admin'}
@@ -192,8 +197,7 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="btn btn-danger"
-                style={{ padding: '8px 14px', fontSize: '13px' }}
+                className="btn btn-danger nav-compact-btn"
                 id="nav-user-logout-btn"
               >
                 Sign Out
@@ -248,11 +252,10 @@ export default function Navbar() {
 
             <div className="mobile-nav-actions">
               {user ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
+                <div className="mobile-action-stack">
                   <Link
                     href={user.role === 'applicant' ? '/dashboard' : '/admin'}
-                    className="btn btn-secondary"
-                    style={{ width: '100%', padding: '12px' }}
+                    className="btn btn-secondary mobile-action-btn"
                     onClick={() => setMobileMenuOpen(false)}
                   >
                     {user.role === 'applicant' ? 'Applicant Dashboard' : 'Admin Dashboard'}
@@ -263,26 +266,23 @@ export default function Navbar() {
                       setMobileMenuOpen(false);
                       handleLogout();
                     }}
-                    className="btn btn-danger"
-                    style={{ width: '100%', padding: '12px' }}
+                    className="btn btn-danger mobile-action-btn"
                   >
                     Sign Out
                   </button>
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
+                <div className="mobile-action-stack">
                   <Link
                     href="/login"
-                    className="btn btn-secondary"
-                    style={{ width: '100%', padding: '12px' }}
+                    className="btn btn-secondary mobile-action-btn"
                     onClick={() => setMobileMenuOpen(false)}
                   >
                     Applicant Login
                   </Link>
                   <Link
                     href="/register"
-                    className="btn btn-primary"
-                    style={{ width: '100%', padding: '12px' }}
+                    className="btn btn-primary mobile-action-btn"
                     onClick={() => setMobileMenuOpen(false)}
                   >
                     Apply for Admission

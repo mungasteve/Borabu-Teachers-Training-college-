@@ -1,8 +1,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, ShieldCheck, MapPin, BookOpen, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, ShieldCheck, MapPin, BookOpen, CheckCircle2, FileText, Download } from 'lucide-react';
 
-import campusHeroImg from '@/assets/images/campus_hero_exterior_1793627510692.jpg';
+import { COLLEGE_INFO } from '@/lib/collegeInfo';
 import microTeachingImg from '@/assets/images/micro_teaching_classroom_1793627515224.jpg';
 import scienceLabImg from '@/assets/images/science_lab_session_1793627515726.jpg';
 import ictLabImg from '@/assets/images/ict_computer_lab_1793627515818.jpg';
@@ -15,11 +15,14 @@ export default function HomePage() {
       <section className="hero">
         <div className="container hero-grid">
           <div className="hero-content">
-            <span className="section-tag">
-              Ministry of Education &amp; TSC Accredited &bull; Nyamira County
-            </span>
+            <p className="hero-eyebrow">
+              <span>Ministry of Education &amp; TSC Accredited</span>
+              <span className="hero-eyebrow-sep" aria-hidden="true">&middot;</span>
+              <span>Nyamira County</span>
+            </p>
             <h1 className="hero-title">
-              Shaping Future Educators in <span>Pedagogy &amp; Classroom Leadership</span>
+              Preparing Competent Educators for{' '}
+              <span>Kenya&apos;s Modern Classrooms</span>
             </h1>
             <p className="hero-subtitle">
               Borabu Teachers Training College prepares qualified primary and early childhood
@@ -27,12 +30,13 @@ export default function HomePage() {
               Diplomas), combining practical micro-teaching with school practicum mentorship.
             </p>
             <div className="hero-buttons">
-              <Link href="/register" className="btn btn-primary" style={{ padding: '13px 24px', fontSize: '14.5px' }}>
+              <Link href="/register" className="btn btn-primary hero-cta-btn">
                 <span>Apply for 2026 Intake</span>
                 <ArrowRight size={16} />
               </Link>
-              <Link href="/programmes" className="btn btn-secondary" style={{ padding: '13px 22px', fontSize: '14.5px' }}>
-                Explore Programmes
+              <Link href="/tenders" className="btn btn-secondary hero-cta-btn">
+                <FileText size={16} />
+                <span>Tenders &amp; Procurement</span>
               </Link>
             </div>
 
@@ -44,43 +48,66 @@ export default function HomePage() {
               </div>
               <div className="stat-item">
                 <h3>98%</h3>
-                <p>TSC Registration &amp; Placement</p>
+                <p>TSC Registration Rate</p>
               </div>
               <div className="stat-item">
                 <h3>100%</h3>
-                <p>KICD &amp; KNEC Curriculum Aligned</p>
+                <p>KICD &amp; KNEC Aligned</p>
               </div>
             </div>
           </div>
 
           <div className="hero-image-container">
             <Image
-              src={campusHeroImg}
-              alt="Borabu Teachers Training College campus grounds and academic block in Nyamira County"
+              src={COLLEGE_INFO.officialPhotos.campusCompound}
+              alt="Borabu Teachers Training College main campus compound, academic block, and college bus in Nyamira County"
               fill
               priority
-              sizes="(max-width: 1024px) 100vw, 46vw"
-              referrerPolicy="no-referrer"
-              style={{ objectFit: 'cover' }}
+              sizes="(max-width: 1080px) 100vw, 45vw"
+              className="hero-image-media"
             />
             <div className="hero-image-caption">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600 }}>
-                <MapPin size={15} style={{ color: '#f3c669', flexShrink: 0 }} />
-                <span>Main Campus &bull; Kebirigo, Nyamira County</span>
+              <div className="hero-caption-location">
+                <MapPin size={15} className="hero-caption-icon" />
+                <span>Main Campus &middot; P.O. Box 110 - 40502, Nyansiongo</span>
               </div>
-              <Link
-                href="/gallery"
-                style={{
-                  fontSize: '12.5px',
-                  fontWeight: 600,
-                  color: '#f3c669',
-                  whiteSpace: 'nowrap',
-                }}
-              >
+              <Link href="/gallery" className="hero-caption-link">
                 Campus Tour &rarr;
               </Link>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* 1b. Quick Operational Access Strip: Tenders, Fee Structure, Clearance */}
+      <section className="quick-access-strip">
+        <div className="container quick-access-grid">
+          <Link href="/tenders" className="quick-access-item">
+            <FileText size={20} className="quick-access-icon" />
+            <div>
+              <strong>Tender Advertisements</strong>
+              <span>View &amp; download procurement notices</span>
+            </div>
+            <ArrowRight size={16} className="quick-access-arrow" />
+          </Link>
+
+          <Link href="/fees" className="quick-access-item">
+            <CheckCircle2 size={20} className="quick-access-icon" />
+            <div>
+              <strong>Annex 5 Fee Structure (2025/2026)</strong>
+              <span>Official DPTE/DTE &amp; Equity Bank details</span>
+            </div>
+            <ArrowRight size={16} className="quick-access-arrow" />
+          </Link>
+
+          <Link href="/clearance" className="quick-access-item">
+            <Download size={20} className="quick-access-icon" />
+            <div>
+              <strong>Student Clearance Form</strong>
+              <span>Fill online, print, or download .doc</span>
+            </div>
+            <ArrowRight size={16} className="quick-access-arrow" />
+          </Link>
         </div>
       </section>
 

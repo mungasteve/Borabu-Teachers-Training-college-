@@ -38,14 +38,14 @@ const FAQS_DATA: FAQItem[] = [
   {
     id: 'faq-5',
     category: 'fees',
-    question: 'How much are the tuition fees per term at Borabu TTC?',
-    answer: 'Tuition fees at Borabu TTC are approximately KES 28,000 to KES 34,500 per term depending on boarding or day scholar residency choices. The official fee structure includes tuition, ICT/library access, examination facilitation, and activity fees. KUCCPS government-placed students receive Ministry capitation subsidies.',
+    question: 'How much are the official DPTE & DTE fees per year at Borabu TTC?',
+    answer: 'Per the official stamped Annex 5 (2025/2026) DPTE & DTE fee structure, the annual grand total (including boarding and other charges) is KES 97,476 in Year 1 (Term 1: 54,976 | Term 2: 31,500 | Term 3: 11,000), KES 68,076 in Year 2 (Term 1: 32,076 | Term 2: 25,000 | Term 3: 11,000), and KES 48,076 in Year 3 (Term 1). Full voteheads are published on the /fees page.',
   },
   {
     id: 'faq-6',
     category: 'fees',
-    question: 'What are the official payment channels for the KES 1,000 application fee?',
-    answer: 'You can pay the non-refundable KES 1,000 application fee directly through our online portal using M-Pesa STK Push, or via M-Pesa Paybill (Business No: 522123, Account: BTTC-[Your Name]) or through direct bank deposit to Co-operative Bank of Kenya (Account No: 01129482716400, Account Name: Borabu Teachers Training College).',
+    question: 'What are the official bank account and M-Pesa Paybill details?',
+    answer: 'All official fee and admission payments should be made via Equity Bank, Keroka Branch (Account Name: Borabu Teachers Training College, Account No: 1240284816552) or via M-Pesa Paybill Business No: 247247, Account: 816552#ADM.NO.',
   },
   {
     id: 'faq-7',

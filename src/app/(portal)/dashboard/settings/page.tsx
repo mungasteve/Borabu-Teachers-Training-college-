@@ -183,7 +183,7 @@ export default function SettingsPage() {
               <label className="form-label">Mailing Address / Postal Code</label>
               <input
                 type="text"
-                placeholder="e.g. P.O. Box 45 - 40205, Nyansiongo"
+                placeholder="e.g. P.O. Box 110 - 40502, Nyansiongo"
                 value={mailingAddress}
                 onChange={(e) => setMailingAddress(e.target.value)}
                 className="form-input"

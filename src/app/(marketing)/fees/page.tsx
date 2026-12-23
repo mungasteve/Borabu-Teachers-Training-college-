@@ -1,313 +1,328 @@
 'use client';
 
 import { useState } from 'react';
-import { useToast } from '@/components/Toast';
+import Image from 'next/image';
+import Link from 'next/link';
+import { Printer, Download, Eye, X, Building2, Smartphone, FileCheck2 } from 'lucide-react';
+import {
+  ANNEX_5_CORE_ITEMS,
+  ANNEX_5_OTHER_ITEMS,
+  ANNEX_5_TERMLY_BREAKDOWN,
+  ANNEX_5_TITLE,
+  COLLEGE_INFO,
+} from '@/lib/collegeInfo';
 
-interface FeeRow {
-  semester: string;
-  tuition: number;
-  boarding: number;
-  activity: number;
-  total: number;
+function fmt(val: number | null): string {
+  if (val === null) return '-';
+  return val.toLocaleString('en-KE', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 }
 
 export default function FeesPage() {
-  const { showToast } = useToast();
-  const [activeTab, setActiveTab] = useState<'DPTE/DECTE' | 'Upgrade Diploma' | 'Certificate ECDE' | 'Short Course'>('DPTE/DECTE');
-  
-  // Interactive Options
-  const [includeBoarding, setIncludeBoarding] = useState(true);
-  const [includeActivity, setIncludeActivity] = useState(true);
-  const [includeTeachingPracticum, setIncludeTeachingPracticum] = useState(true);
-  const [paymentPlan, setPaymentPlan] = useState<'1' | '2' | '3'>('1');
-  
-  // Payment Simulation state
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [simulating, setSimulating] = useState(false);
-
-  const rawFeesData: Record<'DPTE/DECTE' | 'Upgrade Diploma' | 'Certificate ECDE' | 'Short Course', FeeRow[]> = {
-    'DPTE/DECTE': [
-      { semester: 'Year 1 Term 1', tuition: 18500, boarding: 12000, activity: 2500, total: 33000 },
-      { semester: 'Year 1 Term 2', tuition: 16500, boarding: 12000, activity: 1000, total: 29500 },
-      { semester: 'Year 1 Term 3', tuition: 16500, boarding: 12000, activity: 1000, total: 29500 },
-      { semester: 'Year 2 Term 1 (TP Practicum 1)', tuition: 18500, boarding: 12000, activity: 3500, total: 34000 },
-      { semester: 'Year 2 Term 2', tuition: 16500, boarding: 12000, activity: 1000, total: 29500 },
-      { semester: 'Year 2 Term 3 (TP Practicum 2)', tuition: 18500, boarding: 12000, activity: 3500, total: 34000 },
-      { semester: 'Year 3 Term 1', tuition: 18500, boarding: 12000, activity: 2000, total: 32500 },
-      { semester: 'Year 3 Term 2 (Final Practicum)', tuition: 18500, boarding: 12000, activity: 3500, total: 34000 },
-      { semester: 'Year 3 Term 3 (KNEC Assessments)', tuition: 16500, boarding: 12000, activity: 2500, total: 31000 },
-    ],
-    'Upgrade Diploma': [
-      { semester: 'Term 1 (Holiday Module)', tuition: 16000, boarding: 6000, activity: 1500, total: 23500 },
-      { semester: 'Term 2 (Holiday Module)', tuition: 16000, boarding: 6000, activity: 1000, total: 23000 },
-      { semester: 'Term 3 (Teaching Practicum)', tuition: 18000, boarding: 6000, activity: 2500, total: 26500 },
-      { semester: 'Term 4 (KNEC Evaluation)', tuition: 16000, boarding: 6000, activity: 1500, total: 23500 },
-    ],
-    'Certificate ECDE': [
-      { semester: 'Year 1 Term 1', tuition: 14000, boarding: 11000, activity: 2000, total: 27000 },
-      { semester: 'Year 1 Term 2', tuition: 12500, boarding: 11000, activity: 1000, total: 24500 },
-      { semester: 'Year 1 Term 3', tuition: 12500, boarding: 11000, activity: 1000, total: 24500 },
-      { semester: 'Year 2 Term 1 (Teaching Practicum)', tuition: 15000, boarding: 11000, activity: 2500, total: 28500 },
-      { semester: 'Year 2 Term 2', tuition: 12500, boarding: 11000, activity: 1000, total: 24500 },
-      { semester: 'Year 2 Term 3 (KNEC Exam)', tuition: 12500, boarding: 11000, activity: 2000, total: 25500 },
-    ],
-    'Short Course': [
-      { semester: 'Module 1: CBC & Formative Assessment', tuition: 8000, boarding: 0, activity: 1000, total: 9000 },
-      { semester: 'Module 2: Digital Tools & Media', tuition: 8000, boarding: 0, activity: 1000, total: 9000 },
-    ],
-  };
-
-  const getCourseName = (code: string) => {
-    if (code === 'DPTE/DECTE') return 'Diploma in Primary / Early Childhood Teacher Education';
-    if (code === 'Upgrade Diploma') return 'Upgrade Diploma in Teacher Education (UDPTE / UDECTE)';
-    if (code === 'Certificate ECDE') return 'Certificate in Early Childhood Development Education';
-    return 'CBC Continuous Professional Development & Short Courses';
-  };
-
-  // Compute values dynamically based on selections
-  const processFees = (rows: FeeRow[]) => {
-    return rows.map((row) => {
-      const boardingVal = (includeBoarding && activeTab !== 'Short Course') ? row.boarding : 0;
-      const activityVal = (includeActivity || activeTab === 'Short Course') ? row.activity : 0;
-      const tpVal = (includeTeachingPracticum && row.semester.includes('Practicum')) ? 2000 : 0;
-      
-      const newTotal = row.tuition + boardingVal + activityVal + tpVal;
-      return {
-        ...row,
-        boarding: boardingVal,
-        activity: activityVal,
-        total: newTotal,
-      };
-    });
-  };
-
-  const currentFees = processFees(rawFeesData[activeTab]);
-  const currentSemTotal = currentFees[0]?.total || 0;
-  const grandTotal = currentFees.reduce((acc, row) => acc + row.total, 0);
-
-  const getInstallments = () => {
-    if (paymentPlan === '1') {
-      return [{ installment: 'Full Term Fee', amount: currentSemTotal, pct: 100, due: 'Upon Reporting' }];
-    } else if (paymentPlan === '2') {
-      return [
-        { installment: '1st Installment (60%)', amount: currentSemTotal * 0.6, pct: 60, due: 'Upon Reporting' },
-        { installment: '2nd Installment (40%)', amount: currentSemTotal * 0.4, pct: 40, due: 'Mid-Term' },
-      ];
-    } else {
-      return [
-        { installment: '1st Installment (50%)', amount: currentSemTotal * 0.5, pct: 50, due: 'Upon Reporting' },
-        { installment: '2nd Installment (30%)', amount: currentSemTotal * 0.3, pct: 30, due: 'Mid-Term' },
-        { installment: '3rd Installment (20%)', amount: currentSemTotal * 0.2, pct: 20, due: 'Before Exams' },
-      ];
-    }
-  };
-
-  const handleMpesaSimulation = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!phoneNumber) {
-      showToast('Please enter a valid phone number', 'error');
-      return;
-    }
-
-    if (!/^(?:254|\+254|0)?(7|1)\d{8}$/.test(phoneNumber)) {
-      showToast('Please enter a valid Kenyan Safaricom phone number (e.g. 0712345678).', 'error');
-      return;
-    }
-
-    setSimulating(true);
-    showToast(`Initiating secure M-Pesa STK Push of KES ${getInstallments()[0].amount.toLocaleString()} to ${phoneNumber}...`, 'info');
-
-    setTimeout(() => {
-      showToast('STK Prompt sent! Please enter M-Pesa PIN on your phone to complete.', 'success');
-      
-      setTimeout(() => {
-        const receiptCode = 'MPESA' + Math.random().toString(36).substring(2, 8).toUpperCase();
-        showToast(`Payment Confirmed! Ref: ${receiptCode}. Your trainee fee statement has been updated.`, 'success');
-        setSimulating(false);
-        setPhoneNumber('');
-      }, 4000);
-    }, 2500);
-  };
+  const [activeTab, setActiveTab] = useState<'annex5' | 'other'>('annex5');
+  const [showScanModal, setShowScanModal] = useState(false);
 
   return (
-    <div className="container" style={{ padding: '60px 20px' }}>
-      <header className="section-header">
-        <span className="section-tag">Financial Information</span>
-        <h1 className="section-title">Teacher Trainee Fee Structures</h1>
+    <div className="container page-shell">
+      <header className="section-header" style={{ marginBottom: '36px' }}>
+        <span className="section-tag">Official Financial Information &middot; 2025/2026</span>
+        <h1 className="section-title">College Fees Structure</h1>
         <p className="section-desc">
-          Borabu Teachers Training College maintains approved Ministry of Education fee structures with flexible installment schedules. Use the interactive planner to estimate tuition, boarding, and teaching practicum costs.
+          Approved official DPTE and DTE fees structure (Annex 5) for Borabu Teachers Training
+          College, including termly breakdown and verified Equity Bank and M-Pesa payment details.
         </p>
       </header>
 
-      {/* Tabs */}
-      <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', marginBottom: '35px', flexWrap: 'wrap' }}>
-        {(['DPTE/DECTE', 'Upgrade Diploma', 'Certificate ECDE', 'Short Course'] as const).map((tab) => (
+      {/* Action Tabs & Controls */}
+      <div className="fees-toolbar no-print">
+        <div className="segmented-tabs" role="tablist" aria-label="Fee schedule views">
           <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`btn ${activeTab === tab ? 'btn-primary' : 'btn-secondary'}`}
-            style={{ padding: '10px 20px' }}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'annex5'}
+            className={`segmented-tab ${activeTab === 'annex5' ? 'active' : ''}`}
+            onClick={() => setActiveTab('annex5')}
           >
-            {tab}
+            Official Annex 5 (DPTE &amp; DTE)
           </button>
-        ))}
-      </div>
-
-      {/* Two column layout */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '30px', alignItems: 'start' }}>
-        
-        {/* Left Column: Fees Table */}
-        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-light)', padding: '30px', borderRadius: 'var(--radius-lg)', boxShadow: 'var(--shadow-sm)' }}>
-          <h3 style={{ fontSize: '20px', marginBottom: '4px', color: 'var(--text-dark)' }}>
-            {getCourseName(activeTab)}
-          </h3>
-          <p style={{ color: 'var(--text-light)', fontSize: '13px', marginBottom: '20px' }}>
-            * Values are in Kenya Shillings (KES) and dynamically adjusted by options selected on the right.
-          </p>
-
-          <div style={{ overflowX: 'auto', marginBottom: '24px' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
-              <thead>
-                <tr style={{ background: 'var(--primary-navy)', color: 'white' }}>
-                  <th style={{ padding: '12px 16px', borderRadius: 'var(--radius-sm) 0 0 0' }}>Term / Module</th>
-                  <th style={{ padding: '12px 16px' }}>Tuition (KES)</th>
-                  <th style={{ padding: '12px 16px' }}>Boarding & Meals</th>
-                  <th style={{ padding: '12px 16px' }}>Activity & TP</th>
-                  <th style={{ padding: '12px 16px', borderRadius: '0 var(--radius-sm) 0 0' }}>Total (KES)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {currentFees.map((row, idx) => (
-                  <tr key={idx} style={{ borderBottom: '1px solid var(--border-light)', background: idx % 2 === 0 ? 'transparent' : 'rgba(148, 163, 184, 0.05)' }}>
-                    <td style={{ padding: '12px 16px', fontWeight: '600' }}>{row.semester}</td>
-                    <td style={{ padding: '12px 16px' }}>{row.tuition.toLocaleString()}</td>
-                    <td style={{ padding: '12px 16px' }}>{row.boarding.toLocaleString()}</td>
-                    <td style={{ padding: '12px 16px' }}>{row.activity.toLocaleString()}</td>
-                    <td style={{ padding: '12px 16px', fontWeight: '700', color: 'var(--text-dark)' }}>{row.total.toLocaleString()}</td>
-                  </tr>
-                ))}
-                <tr style={{ borderTop: '2px solid var(--primary-blue)', background: 'var(--primary-light)', fontWeight: '800' }}>
-                  <td style={{ padding: '14px 16px', color: 'var(--primary-blue)' }} colSpan={4}>Accumulated Programme Total:</td>
-                  <td style={{ padding: '14px 16px', color: 'var(--primary-blue)', fontSize: '15px' }}>{grandTotal.toLocaleString()} KES</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '20px' }}>
-            <h4 style={{ fontSize: '15px', color: 'var(--text-dark)', marginBottom: '8px' }}>Official College Bank Accounts</h4>
-            <div style={{ fontSize: '13px', color: 'var(--text-main)', background: 'var(--bg-main)', padding: '16px', borderRadius: 'var(--radius-md)', lineHeight: '1.6' }}>
-              <strong>💳 KCB Bank, Nyamira Branch:</strong> Account Name: <code>Borabu Teachers Training College</code> | Account Number: <code>1259559858</code> <br />
-              <strong>📱 M-Pesa Paybill:</strong> Business No: <code>889955</code> | Account: <code>[Trainee Name or Admission No]</code>
-            </div>
-          </div>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'other'}
+            className={`segmented-tab ${activeTab === 'other' ? 'active' : ''}`}
+            onClick={() => setActiveTab('other')}
+          >
+            Other Programmes
+          </button>
         </div>
 
-        {/* Right Column: Dynamic Planner Card */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-light)', padding: '24px', borderRadius: 'var(--radius-lg)', boxShadow: 'var(--shadow-sm)' }}>
-            <h3 style={{ fontSize: '18px', marginBottom: '16px', color: 'var(--text-dark)' }}>Interactive Budget Planner</h3>
-            
-            {/* Options Checkboxes */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', cursor: 'pointer' }}>
-                <input 
-                  type="checkbox" 
-                  checked={includeBoarding} 
-                  onChange={(e) => setIncludeBoarding(e.target.checked)} 
-                  style={{ width: '16px', height: '16px', cursor: 'pointer' }}
-                />
-                <span>Include College Hostel & Catering (Boarding)</span>
-              </label>
+        <div className="fees-actions-row">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setShowScanModal(true)}
+          >
+            <Eye size={15} />
+            <span>View Stamped Original</span>
+          </button>
+          <a
+            href={COLLEGE_INFO.officialPhotos.feeStructureScan}
+            download="Borabu-TTC-Annex-5-Fees-Structure-2025-2026.jpeg"
+            className="btn btn-secondary"
+          >
+            <Download size={15} />
+            <span>Download Scan</span>
+          </a>
+          <button type="button" className="btn btn-primary" onClick={() => window.print()}>
+            <Printer size={15} />
+            <span>Print Schedule</span>
+          </button>
+        </div>
+      </div>
 
-              <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', cursor: 'pointer' }}>
-                <input 
-                  type="checkbox" 
-                  checked={includeActivity} 
-                  onChange={(e) => setIncludeActivity(e.target.checked)} 
-                  style={{ width: '16px', height: '16px', cursor: 'pointer' }}
-                />
-                <span>Include Activity & KTTCA Sports Fees</span>
-              </label>
-
-              <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', cursor: 'pointer' }}>
-                <input 
-                  type="checkbox" 
-                  checked={includeTeachingPracticum} 
-                  onChange={(e) => setIncludeTeachingPracticum(e.target.checked)} 
-                  style={{ width: '16px', height: '16px', cursor: 'pointer' }}
-                />
-                <span>Include Teaching Practice Moderation Assessment</span>
-              </label>
-            </div>
-
-            {/* Installment Plan Selector */}
-            <div style={{ marginBottom: '20px' }}>
-              <label className="form-label" style={{ fontSize: '13px' }}>Select Installment Payment Option</label>
-              <select
-                value={paymentPlan}
-                onChange={(e) => setPaymentPlan(e.target.value as '1' | '2' | '3')}
-                className="form-input"
-                style={{ background: 'var(--bg-main)', border: '1px solid var(--border-light)' }}
-              >
-                <option value="1">Full Term Payment (100% on reporting)</option>
-                <option value="2">2 Installments (60% / 40%)</option>
-                <option value="3">3 Installments (50% / 30% / 20%)</option>
-              </select>
-            </div>
-
-            {/* Summary details */}
-            <div style={{ background: 'var(--bg-main)', padding: '16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', marginBottom: '20px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '14px' }}>
-                <span>First Term Total:</span>
-                <strong style={{ color: 'var(--text-dark)' }}>{currentSemTotal.toLocaleString()} KES</strong>
-              </div>
-              <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '8px' }}>
-                <span style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-light)', display: 'block', marginBottom: '6px' }}>
-                  Installment Schedule Breakdown:
-                </span>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  {getInstallments().map((inst, index) => (
-                    <div key={index} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                      <span style={{ color: 'var(--text-light)' }}>{inst.installment}:</span>
-                      <strong style={{ color: 'var(--primary-blue)' }}>{Math.round(inst.amount).toLocaleString()} KES ({inst.due})</strong>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Mpesa Simulator */}
-            <form onSubmit={handleMpesaSimulation} style={{ borderTop: '1px solid var(--border-light)', paddingTop: '16px' }}>
-              <h4 style={{ fontSize: '14px', marginBottom: '10px', color: 'var(--text-dark)' }}>Simulate M-Pesa STK Payment</h4>
-              <p style={{ fontSize: '11px', color: 'var(--text-light)', marginBottom: '12px' }}>
-                Simulate paying your first term fees directly to the Borabu TTC Safaricom Paybill.
+      {activeTab === 'annex5' ? (
+        <div className="fees-grid-layout">
+          {/* Main Official Annex 5 Table */}
+          <section className="card fees-sheet-card">
+            <div className="fees-sheet-header">
+              <p className="fees-sheet-college">BORABU TEACHERS TRAINING COLLEGE</p>
+              <h2 className="fees-sheet-title">{ANNEX_5_TITLE}</h2>
+              <p className="fees-sheet-sub">
+                All amounts in Kenya Shillings (KES) &middot; Official stamped schedule
               </p>
-              
-              <div className="form-group" style={{ marginBottom: '12px' }}>
-                <input 
-                  type="text"
-                  placeholder="e.g. 0712345678"
-                  value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
-                  className="form-input"
-                  disabled={simulating}
-                  style={{ textAlign: 'center', letterSpacing: '0.5px' }}
-                />
-              </div>
+            </div>
 
-              <button 
-                type="submit" 
-                className="btn btn-primary" 
-                disabled={simulating}
-                style={{ width: '100%', padding: '10px', fontSize: '13px' }}
-              >
-                {simulating ? 'Processing Transaction...' : `Pay Term 1 KES ${Math.round(getInstallments()[0].amount).toLocaleString()} via M-Pesa`}
-              </button>
-            </form>
+            <div className="responsive-table-wrapper" style={{ marginBottom: 0 }}>
+              <table className="official-fee-table">
+                <thead>
+                  <tr>
+                    <th className="col-sno">S/No</th>
+                    <th>Votehead</th>
+                    <th className="col-num">1st Year (KES)</th>
+                    <th className="col-num">2nd Year (KES)</th>
+                    <th className="col-num">3rd Year (KES)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ANNEX_5_CORE_ITEMS.map((item) => (
+                    <tr
+                      key={item.sno}
+                      className={
+                        item.isSubtotal
+                          ? 'row-subtotal'
+                          : item.isTotal
+                          ? 'row-total'
+                          : undefined
+                      }
+                    >
+                      <td className="col-sno">{item.sno}.</td>
+                      <td>{item.votehead}</td>
+                      <td className="col-num">{fmt(item.year1)}</td>
+                      <td className="col-num">{fmt(item.year2)}</td>
+                      <td className="col-num">{fmt(item.year3)}</td>
+                    </tr>
+                  ))}
+
+                  <tr className="row-section-divider">
+                    <td className="col-sno">19.</td>
+                    <td colSpan={4}>OTHERS</td>
+                  </tr>
+
+                  {ANNEX_5_OTHER_ITEMS.map((item) => (
+                    <tr
+                      key={item.sno}
+                      className={item.isGrandTotal ? 'row-grand-total' : undefined}
+                    >
+                      <td className="col-sno">{item.sno}.</td>
+                      <td>{item.votehead}</td>
+                      <td className="col-num">{fmt(item.year1)}</td>
+                      <td className="col-num">{fmt(item.year2)}</td>
+                      <td className="col-num">{fmt(item.year3)}</td>
+                    </tr>
+                  ))}
+
+                  <tr className="row-section-divider">
+                    <td className="col-sno">28.</td>
+                    <td colSpan={4}>FEE TERMLY BREAK DOWN</td>
+                  </tr>
+
+                  {ANNEX_5_TERMLY_BREAKDOWN.map((item) => (
+                    <tr key={item.sno} className="row-termly">
+                      <td className="col-sno">{item.sno}.</td>
+                      <td>{item.votehead}</td>
+                      <td className="col-num">{fmt(item.year1)}</td>
+                      <td className="col-num">{fmt(item.year2)}</td>
+                      <td className="col-num">{fmt(item.year3)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="fees-footnote">
+              <p>
+                * KNEC assessment fees, practicum items, KUCCPS fee, track-suit, hockey stick,
+                games kit, student ID, and admission fee are billed in Year 1 as indicated above.
+              </p>
+              <p>
+                Postal Address: <strong>{COLLEGE_INFO.postalAddress}</strong>
+              </p>
+            </div>
+          </section>
+
+          {/* Verified Bank & Paybill Column */}
+          <aside className="fees-sidebar">
+            <div className="card">
+              <div className="fees-card-heading">
+                <Building2 size={20} style={{ color: 'var(--primary-blue)' }} />
+                <h3>Official Bank Account Details</h3>
+              </div>
+              <dl className="payment-detail-list">
+                <div>
+                  <dt>Bank Name</dt>
+                  <dd>{COLLEGE_INFO.bank.bankName}</dd>
+                </div>
+                <div>
+                  <dt>Branch</dt>
+                  <dd>{COLLEGE_INFO.bank.branch}</dd>
+                </div>
+                <div>
+                  <dt>Account Name</dt>
+                  <dd>{COLLEGE_INFO.bank.accountName}</dd>
+                </div>
+                <div>
+                  <dt>Account Number</dt>
+                  <dd className="mono-highlight">{COLLEGE_INFO.bank.accountNumber}</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="card">
+              <div className="fees-card-heading">
+                <Smartphone size={20} style={{ color: 'var(--accent-teal)' }} />
+                <h3>M-Pesa Paybill Instructions</h3>
+              </div>
+              <dl className="payment-detail-list">
+                <div>
+                  <dt>Paybill Business No.</dt>
+                  <dd className="mono-highlight">{COLLEGE_INFO.mpesa.paybill}</dd>
+                </div>
+                <div>
+                  <dt>Account Number Format</dt>
+                  <dd className="mono-highlight">{COLLEGE_INFO.mpesa.accountFormat}</dd>
+                </div>
+              </dl>
+              <p style={{ fontSize: '13px', color: 'var(--text-light)', lineHeight: 1.55, marginTop: '12px' }}>
+                Replace <strong>ADM.NO</strong> with your official student admission number (e.g.{' '}
+                <code>816552#BTTC001</code>) and retain the M-Pesa confirmation message for
+                receipting at the Accounts Office.
+              </p>
+            </div>
+
+            <div className="card fees-summary-card">
+              <h3 style={{ fontSize: '17px', marginBottom: '12px', color: 'var(--primary-navy)' }}>
+                Quick Grand Total Summary
+              </h3>
+              <div className="summary-year-row">
+                <span>1st Year (Incl. Boarding &amp; Others)</span>
+                <strong>KES 97,476</strong>
+              </div>
+              <div className="summary-year-row">
+                <span>2nd Year (Incl. Boarding &amp; SBA)</span>
+                <strong>KES 68,076</strong>
+              </div>
+              <div className="summary-year-row">
+                <span>3rd Year (Incl. Boarding &amp; SBA)</span>
+                <strong>KES 48,076</strong>
+              </div>
+              <div className="summary-year-row summary-divider">
+                <span>Non-Boarding Deductions (Optional)</span>
+                <strong>See Accounts Office</strong>
+              </div>
+            </div>
+
+            <div className="card no-print">
+              <div className="fees-card-heading">
+                <FileCheck2 size={18} style={{ color: 'var(--accent-gold-text)' }} />
+                <h3>Related Student Forms</h3>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <Link href="/clearance" className="btn btn-secondary" style={{ width: '100%' }}>
+                  Student Clearance Form
+                </Link>
+                <Link href="/register" className="btn btn-primary" style={{ width: '100%' }}>
+                  Start Online Application
+                </Link>
+              </div>
+            </div>
+          </aside>
+        </div>
+      ) : (
+        <div className="card" style={{ maxWidth: '820px', margin: '0 auto' }}>
+          <h2 style={{ fontSize: '22px', color: 'var(--primary-navy)', marginBottom: '10px' }}>
+            Other Programme Fee Schedules
+          </h2>
+          <p style={{ color: 'var(--text-main)', fontSize: '15px', lineHeight: 1.65, marginBottom: '18px' }}>
+            Official stamped fee schedules for <strong>Upgrade Diplomas (UDPTE &amp; UDECTE)</strong>,{' '}
+            <strong>Certificate in ECDE</strong>, and <strong>Special Needs / Short Courses</strong>{' '}
+            will be published here once confirmed by the Finance Office upon resumption of term.
+          </p>
+          <p style={{ color: 'var(--text-light)', fontSize: '14.5px', lineHeight: 1.65, marginBottom: '22px' }}>
+            In the meantime, please contact the Accounts &amp; Admissions Registry directly for
+            verified term invoices or use the official Equity Bank / Paybill details above.
+          </p>
+          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setActiveTab('annex5')}
+            >
+              View Official DPTE &amp; DTE Annex 5
+            </button>
+            <Link href="/contact" className="btn btn-secondary">
+              Contact Finance &amp; Registry
+            </Link>
           </div>
         </div>
-      </div>
+      )}
+
+      {/* Modal Preview of Original Stamped Document */}
+      {showScanModal && (
+        <div
+          className="modal-backdrop no-print"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Official stamped fee structure document"
+          onClick={() => setShowScanModal(false)}
+        >
+          <div className="modal-panel" style={{ maxWidth: '820px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2 style={{ fontSize: '18px', color: 'var(--primary-navy)' }}>
+                Original Stamped Fee Structure (2025/2026)
+              </h2>
+              <button
+                type="button"
+                className="modal-close-btn"
+                aria-label="Close document preview"
+                onClick={() => setShowScanModal(false)}
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div style={{ padding: '16px', textAlign: 'center', background: 'var(--bg-main)' }}>
+              <Image
+                src={COLLEGE_INFO.officialPhotos.feeStructureScan}
+                alt="Stamped original Annex 5 Fees Structure for DPTE and DTE 2025/2026"
+                width={900}
+                height={1200}
+                style={{ width: '100%', height: 'auto', maxWidth: '680px', borderRadius: '6px' }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
