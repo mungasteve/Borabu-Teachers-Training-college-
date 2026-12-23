@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Menu, X, ArrowRight } from 'lucide-react';
 import ContrastToggle from '../ContrastToggle';
@@ -15,7 +15,6 @@ interface User {
 
 export default function Navbar() {
   const pathname = usePathname();
-  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -27,7 +26,10 @@ export default function Navbar() {
 
     async function checkSession() {
       try {
-        const res = await fetch('/api/auth/me', { cache: 'no-store' });
+        const res = await fetch('/api/auth/me', {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
         if (res.ok) {
           const data = await res.json();
           if (isMounted) setUser(data.user);
@@ -42,11 +44,14 @@ export default function Navbar() {
     }
 
     checkSession();
+    const handleAuthChange = () => checkSession();
+    window.addEventListener('bttc-auth-change', handleAuthChange);
 
     return () => {
       isMounted = false;
+      window.removeEventListener('bttc-auth-change', handleAuthChange);
     };
-  }, []);
+  }, [pathname]);
 
   // Close menus whenever route changes
   useEffect(() => {
@@ -76,11 +81,14 @@ export default function Navbar() {
 
   const handleLogout = async () => {
     try {
-      const res = await fetch('/api/auth/logout', { method: 'POST' });
+      const res = await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'same-origin',
+      });
       if (res.ok) {
         setUser(null);
-        router.push('/');
-        router.refresh();
+        window.dispatchEvent(new Event('bttc-auth-change'));
+        window.location.assign('/');
       }
     } catch (err) {
       console.error('Failed to logout:', err);
@@ -211,10 +219,10 @@ export default function Navbar() {
             </>
           ) : (
             <>
-              <Link href="/login" className="nav-signin-link" id="nav-login-btn">
+              <Link href="/login" prefetch={false} className="nav-signin-link" id="nav-login-btn">
                 Sign In
               </Link>
-              <Link href="/register" className="btn btn-primary" id="nav-apply-btn">
+              <Link href="/register" prefetch={false} className="btn btn-primary" id="nav-apply-btn">
                 <span>Apply Online</span>
                 <ArrowRight size={15} />
               </Link>
@@ -281,6 +289,7 @@ export default function Navbar() {
                 <div className="mobile-action-stack">
                   <Link
                     href="/login"
+                    prefetch={false}
                     className="btn btn-secondary mobile-action-btn"
                     onClick={() => setMobileMenuOpen(false)}
                   >
@@ -288,6 +297,7 @@ export default function Navbar() {
                   </Link>
                   <Link
                     href="/register"
+                    prefetch={false}
                     className="btn btn-primary mobile-action-btn"
                     onClick={() => setMobileMenuOpen(false)}
                   >

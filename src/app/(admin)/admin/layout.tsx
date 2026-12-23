@@ -2,6 +2,9 @@ import { getSessionUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import ContrastToggle from "@/components/ContrastToggle";
+import LogoutButton from "@/components/LogoutButton";
+
+export const dynamic = 'force-dynamic';
 
 export default async function AdminLayout({
   children,
@@ -48,6 +51,7 @@ export default async function AdminLayout({
             <Link href="/" className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '12px', borderColor: 'rgba(255,255,255,0.2)', color: 'white' }}>
               College Site
             </Link>
+            <LogoutButton style={{ padding: '6px 12px', fontSize: '12px' }} />
           </div>
         </div>
       </header>

@@ -3,6 +3,9 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import NotificationBell from "@/components/NotificationBell";
 import ContrastToggle from "@/components/ContrastToggle";
+import LogoutButton from "@/components/LogoutButton";
+
+export const dynamic = 'force-dynamic';
 
 export default async function DashboardLayout({
   children,
@@ -42,6 +45,7 @@ export default async function DashboardLayout({
             <Link href="/" className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '12px' }}>
               College Site
             </Link>
+            <LogoutButton style={{ padding: '6px 12px', fontSize: '12px' }} />
           </div>
         </div>
       </header>

@@ -136,7 +136,14 @@ export default function ApplicationWizardPage() {
   const loadApplication = async () => {
     try {
       // 1. Fetch application details
-      const res = await fetch(`/api/applications/${applicationId}`);
+      const res = await fetch(`/api/applications/${applicationId}`, {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+      if (res.status === 401) {
+        window.location.assign(`/login?redirect=/dashboard/apply/${applicationId}`);
+        return;
+      }
       if (!res.ok) {
         router.push('/dashboard');
         return;
@@ -250,6 +257,7 @@ export default function ApplicationWizardPage() {
       const res = await fetch(`/api/applications/${applicationId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify({
           personalDetails,
           kcseIndexNo,
@@ -259,6 +267,11 @@ export default function ApplicationWizardPage() {
           secondaryProgrammeId: secondaryProgrammeId || null,
         }),
       });
+
+      if (res.status === 401) {
+        showToast('Your session has expired. Please sign in again.', 'error');
+        return false;
+      }
 
       if (!res.ok) {
         const data = await res.json();
@@ -534,20 +547,34 @@ export default function ApplicationWizardPage() {
     setSaving(true);
     setError('');
     try {
+      // Persist latest edits before server-side submission checks run
+      const saved = await saveDraft(true);
+      if (!saved) {
+        throw new Error('Could not save your latest form details before submitting. Please review your entries and try again.');
+      }
+
       const res = await fetch(`/api/applications/${applicationId}/submit`, {
         method: 'POST',
+        credentials: 'same-origin',
       });
 
-      const data = await res.json();
+      if (res.status === 401) {
+        window.location.assign(`/login?redirect=/dashboard/apply/${applicationId}`);
+        return;
+      }
+
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
         throw new Error(data.error || 'Failed to submit application.');
       }
 
-      showToast('Application filed successfully! Download summary receipt below.', 'success');
-      router.push('/dashboard');
-    } catch (err: any) {
-      showToast(err.message || 'Failed to submit application.', 'error');
+      showToast('Application submitted successfully!', 'success');
+      window.location.assign('/dashboard');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to submit application.';
+      setError(msg);
+      showToast(msg, 'error');
       setSaving(false);
     }
   };

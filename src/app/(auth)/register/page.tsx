@@ -1,7 +1,6 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { validateEmail, validateFullName, validatePassword, validatePhone } from '@/lib/validation';
 
@@ -13,7 +12,24 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const router = useRouter();
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/me', { cache: 'no-store', credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.user) {
+          const dest = data.user.role === 'applicant' ? '/dashboard' : '/admin';
+          window.location.assign(dest);
+        }
+      })
+      .catch(() => {
+        // stay on register page
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,6 +71,8 @@ export default function RegisterPage() {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        cache: 'no-store',
         body: JSON.stringify({
           fullName: nameCheck.value,
           email: emailCheck.value,
@@ -63,7 +81,7 @@ export default function RegisterPage() {
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
         setError(data.error || 'Registration failed. Please check your inputs.');
@@ -71,12 +89,26 @@ export default function RegisterPage() {
         return;
       }
 
-      // Success
-      router.refresh();
-      router.push('/dashboard');
+      // Confirm the browser accepted the session cookie before navigating
+      const meRes = await fetch('/api/auth/me', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+      if (!meRes.ok) {
+        setError(
+          'Your account was created, but your browser blocked the session cookie. Please allow cookies for this site or open the portal directly in a new tab and sign in.'
+        );
+        setLoading(false);
+        return;
+      }
+
+      // Broadcast auth change and perform full navigation so the fresh HttpOnly cookie
+      // is guaranteed to reach server-rendered /dashboard layout.
+      window.dispatchEvent(new Event('bttc-auth-change'));
+      window.location.assign('/dashboard');
     } catch (err) {
       console.error('Registration submit error:', err);
-      setError('A system error occurred. Please try again.');
+      setError('A network error occurred. Please try again.');
       setLoading(false);
     }
   };
@@ -172,7 +204,7 @@ export default function RegisterPage() {
 
         <div style={{ marginTop: '20px', textAlign: 'center', fontSize: '14px', color: 'var(--text-light)' }}>
           Already have an account?{' '}
-          <Link href="/login" className="form-link">
+          <Link href="/login" prefetch={false} className="form-link">
             Sign In
           </Link>
         </div>

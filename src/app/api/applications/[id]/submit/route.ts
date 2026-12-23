@@ -57,14 +57,26 @@ export async function POST(
     }
 
     // Validate that personal details and grades are complete
-    if (!application.kcseMeanGrade || !application.kcseIndexNo || !application.subjectGrades) {
+    let parsedGrades: Record<string, string> = {};
+    try {
+      parsedGrades = JSON.parse(application.subjectGrades || '{}');
+    } catch {
+      parsedGrades = {};
+    }
+    const hasSubjectGrades = Object.values(parsedGrades).some((g) => Boolean(g && String(g).trim()));
+    if (!application.kcseMeanGrade || !application.kcseIndexNo || !hasSubjectGrades) {
       return NextResponse.json(
-        { error: 'Academic results and index number must be complete before submitting.' },
+        { error: 'Academic results, KCSE index number, and subject grades must be complete before submitting.' },
         { status: 400 }
       );
     }
 
-    const personal = JSON.parse(application.personalDetails || '{}');
+    let personal: Record<string, string> = {};
+    try {
+      personal = JSON.parse(application.personalDetails || '{}');
+    } catch {
+      personal = {};
+    }
     if (!personal.dob || !personal.gender || !personal.idNumber || !personal.county) {
       return NextResponse.json(
         { error: 'Personal details must be complete before submitting.' },
@@ -83,61 +95,73 @@ export async function POST(
     const targetStatus = eligibility.eligible ? 'submitted' : 'eligibility_failed';
     const submittedTime = new Date();
 
-    // Generate application summary PDF
-    const summaryPdfUrl = await generateApplicationSummaryPdf(id, {
-      applicantName: user.fullName,
-      email: user.email,
-      phone: user.phone,
-      dob: personal.dob,
-      gender: personal.gender,
-      idNumber: personal.idNumber,
-      county: personal.county,
-      guardianContact: personal.guardianContact || 'N/A',
-      kcseIndexNo: application.kcseIndexNo,
-      kcseYear: application.kcseYear,
-      kcseMeanGrade: application.kcseMeanGrade,
-      subjectGrades: JSON.parse(application.subjectGrades || '{}'),
-      programmeName: application.programme.name,
-      programmeCode: application.programme.code,
-      secondaryProgrammeName: application.secondaryProgramme?.name,
-      paymentReference: application.paymentReference || 'N/A',
-      paymentStatus: application.paymentStatus,
-      submittedAt: submittedTime,
-    });
+    // Generate application summary PDF (non-blocking fallback if PDF generation encounters an environment issue)
+    let summaryPdfUrl: string | null = null;
+    try {
+      summaryPdfUrl = await generateApplicationSummaryPdf(id, {
+        applicantName: user.fullName,
+        email: user.email,
+        phone: user.phone,
+        dob: personal.dob,
+        gender: personal.gender,
+        idNumber: personal.idNumber,
+        county: personal.county,
+        guardianContact: personal.guardianContact || 'N/A',
+        kcseIndexNo: application.kcseIndexNo,
+        kcseYear: application.kcseYear,
+        kcseMeanGrade: application.kcseMeanGrade,
+        subjectGrades: parsedGrades,
+        programmeName: application.programme.name,
+        programmeCode: application.programme.code,
+        secondaryProgrammeName: application.secondaryProgramme?.name,
+        paymentReference: application.paymentReference || 'N/A',
+        paymentStatus: application.paymentStatus,
+        submittedAt: submittedTime,
+      });
+    } catch (pdfErr) {
+      console.warn('Summary PDF generation warning:', pdfErr);
+    }
 
-    const updated = await prisma.application.update({
+    await prisma.application.update({
       where: { id },
       data: {
         status: targetStatus,
         eligibilityResult: JSON.stringify(eligibility),
         submittedAt: submittedTime,
-        summaryReceiptUrl: summaryPdfUrl,
+        ...(summaryPdfUrl ? { summaryReceiptUrl: summaryPdfUrl } : {}),
       },
     });
 
-    // Create Audit Log with IP address
-    await prisma.auditLog.create({
-      data: {
-        actorId: user.id,
-        action: 'submit_application',
-        entity: 'Application',
-        entityId: application.id,
-        ipAddress: ipAddress,
-      },
-    });
+    // Create Audit Log & Notification safely
+    try {
+      await prisma.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: 'submit_application',
+          entity: 'Application',
+          entityId: application.id,
+          ipAddress: ipAddress,
+        },
+      });
+    } catch (auditErr) {
+      console.warn('Submit audit log warning:', auditErr);
+    }
 
-    // Create Notification
-    await prisma.notification.create({
-      data: {
-        userId: user.id,
-        channel: 'email',
-        subject: `Application Submission - ${application.programme.code}`,
-        message: `Your application for ${application.programme.name} has been received. Status: ${
-          eligibility.eligible ? 'Submitted (Provisional Pass)' : 'Not Eligible (Requirements Not Met)'
-        }. ${eligibility.message}`,
-        status: 'sent',
-      },
-    });
+    try {
+      await prisma.notification.create({
+        data: {
+          userId: user.id,
+          channel: 'email',
+          subject: `Application Submission - ${application.programme.code}`,
+          message: `Your application for ${application.programme.name} has been received. Status: ${
+            eligibility.eligible ? 'Submitted (Provisional Pass)' : 'Not Eligible (Requirements Not Met)'
+          }. ${eligibility.message}`,
+          status: 'sent',
+        },
+      });
+    } catch (notifErr) {
+      console.warn('Submit notification warning:', notifErr);
+    }
 
     return NextResponse.json({
       message: 'Application submitted successfully.',

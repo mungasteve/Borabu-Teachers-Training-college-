@@ -9,7 +9,10 @@ export function middleware(request: NextRequest) {
   if (pathname.startsWith('/api/')) {
     // 1. Determine Rate Limit Tier based on route path
     let tier = RATE_LIMIT_TIERS.GENERAL;
-    if (pathname.startsWith('/api/auth/')) {
+    const isCredentialAttempt =
+      request.method.toUpperCase() === 'POST' &&
+      (pathname === '/api/auth/login' || pathname === '/api/auth/register');
+    if (isCredentialAttempt) {
       tier = RATE_LIMIT_TIERS.AUTH;
     } else if (pathname.startsWith('/api/payments/')) {
       tier = RATE_LIMIT_TIERS.PAYMENT;

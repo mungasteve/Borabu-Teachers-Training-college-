@@ -30,7 +30,7 @@ export default function HomePage() {
               Diplomas), combining practical micro-teaching with school practicum mentorship.
             </p>
             <div className="hero-buttons">
-              <Link href="/register" className="btn btn-primary hero-cta-btn">
+              <Link href="/register" prefetch={false} className="btn btn-primary hero-cta-btn">
                 <span>Apply for 2026 Intake</span>
                 <ArrowRight size={16} />
               </Link>
@@ -377,7 +377,7 @@ export default function HomePage() {
               marginTop: '36px',
             }}
           >
-            <Link href="/register" className="btn btn-primary" style={{ padding: '14px 28px', fontSize: '15px' }}>
+            <Link href="/register" prefetch={false} className="btn btn-primary" style={{ padding: '14px 28px', fontSize: '15px' }}>
               <span>Start Online Application</span>
               <ArrowRight size={16} />
             </Link>

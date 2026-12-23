@@ -7,9 +7,8 @@
 
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { comparePassword, signToken } from '@/lib/auth';
+import { comparePassword, getAuthCookieOptions, signToken } from '@/lib/auth';
 import { checkRateLimit, sanitizeEmail } from '@/lib/security';
-import { cookies } from 'next/headers';
 
 export async function POST(req: Request) {
   try {
@@ -60,17 +59,7 @@ export async function POST(req: Request) {
     // 5. Generate secure JWT token
     const token = signToken({ userId: user.id, role: user.role });
 
-    // 6. Set secure HttpOnly cookie
-    const cookieStore = await cookies();
-    cookieStore.set('auth-token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60, // 7 days
-      path: '/',
-    });
-
-    // 7. Security Audit Log
+    // 6. Security Audit Log
     try {
       await prisma.auditLog.create({
         data: {
@@ -84,16 +73,22 @@ export async function POST(req: Request) {
       console.warn('Audit logging non-fatal error:', auditErr);
     }
 
-    return NextResponse.json({
-      message: 'Login successful',
-      user: {
-        id: user.id,
-        fullName: user.fullName,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
+    // 7. Return response with secure HttpOnly cookie (HTTPS iframe-compatible via SameSite=None; Secure; Partitioned)
+    const response = NextResponse.json(
+      {
+        message: 'Login successful',
+        user: {
+          id: user.id,
+          fullName: user.fullName,
+          email: user.email,
+          phone: user.phone,
+          role: user.role,
+        },
       },
-    });
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
+    response.cookies.set('auth-token', token, getAuthCookieOptions(req));
+    return response;
   } catch (error: any) {
     console.error('Login error:', error);
     return NextResponse.json(

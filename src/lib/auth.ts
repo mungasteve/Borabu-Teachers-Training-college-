@@ -6,6 +6,56 @@ import { prisma } from './db';
 
 const globalForAuth = globalThis as unknown as { __bttcJwtSecret?: string };
 
+export function isHttpsRequest(req?: Request): boolean {
+  if (!req) return process.env.NODE_ENV === 'production';
+  const forwardedProto = req.headers.get('x-forwarded-proto')?.split(',')[0].trim().toLowerCase();
+  if (forwardedProto === 'https') return true;
+  if (req.headers.get('x-forwarded-ssl')?.trim().toLowerCase() === 'on') return true;
+  const origin = req.headers.get('origin');
+  if (origin) {
+    try {
+      if (new URL(origin).protocol === 'https:') return true;
+    } catch {
+      // ignore malformed origin
+    }
+  }
+  const referer = req.headers.get('referer');
+  if (referer) {
+    try {
+      if (new URL(referer).protocol === 'https:') return true;
+    } catch {
+      // ignore malformed referer
+    }
+  }
+  try {
+    if (new URL(req.url).protocol === 'https:') return true;
+  } catch {
+    return process.env.NODE_ENV === 'production';
+  }
+  return false;
+}
+
+export function getAuthCookieOptions(req?: Request, maxAge = 7 * 24 * 60 * 60) {
+  const https = isHttpsRequest(req);
+  if (https) {
+    return {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'none' as const,
+      partitioned: true,
+      maxAge,
+      path: '/',
+    };
+  }
+  return {
+    httpOnly: true,
+    secure: false,
+    sameSite: 'lax' as const,
+    maxAge,
+    path: '/',
+  };
+}
+
 function getJwtSecret(): string {
   const configured = process.env.JWT_SECRET?.trim();
   if (configured && configured.length >= 16) {

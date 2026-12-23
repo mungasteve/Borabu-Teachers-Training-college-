@@ -1,16 +1,36 @@
 'use client';
 
-import { useState, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useState, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+
+function getHomeForRole(role?: string) {
+  return role && role !== 'applicant' ? '/admin' : '/dashboard';
+}
 
 function LoginForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const router = useRouter();
   const searchParams = useSearchParams();
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/me', { cache: 'no-store', credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.user) {
+          window.location.assign(getHomeForRole(data.user.role));
+        }
+      })
+      .catch(() => {
+        // stay on login page
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,10 +43,12 @@ function LoginForm() {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        credentials: 'same-origin',
+        cache: 'no-store',
+        body: JSON.stringify({ email: email.trim(), password }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
         setError(data.error || 'Login failed. Please check credentials.');
@@ -34,28 +56,41 @@ function LoginForm() {
         return;
       }
 
-      // Successful login
-      router.refresh();
-      
-      // Determine redirection path
+      // Confirm the browser accepted the session cookie before navigating
+      const meRes = await fetch('/api/auth/me', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+      if (!meRes.ok) {
+        setError(
+          'Your sign-in succeeded, but your browser blocked the session cookie. Please allow cookies for this site or open the portal directly in a new tab and try again.'
+        );
+        setLoading(false);
+        return;
+      }
+
+      // Broadcast auth change and perform full navigation so the fresh HttpOnly cookie
+      // is guaranteed to reach server-rendered /dashboard or /admin layouts.
+      window.dispatchEvent(new Event('bttc-auth-change'));
       const role = data.user?.role;
       const redirectParam = searchParams.get('redirect');
       const isSafeInternalRedirect =
         typeof redirectParam === 'string' &&
         redirectParam.startsWith('/') &&
         !redirectParam.startsWith('//') &&
-        !redirectParam.includes('\\');
+        !redirectParam.includes('\\') &&
+        !redirectParam.startsWith('/login') &&
+        !redirectParam.startsWith('/register');
 
-      if (isSafeInternalRedirect && redirectParam) {
-        router.push(redirectParam);
-      } else if (role === 'applicant') {
-        router.push('/dashboard');
-      } else {
-        router.push('/admin');
-      }
+      const destination =
+        isSafeInternalRedirect && redirectParam
+          ? redirectParam
+          : getHomeForRole(role);
+
+      window.location.assign(destination);
     } catch (err) {
       console.error('Login submit error:', err);
-      setError('A system error occurred. Please try again.');
+      setError('A network error occurred. Please try again.');
       setLoading(false);
     }
   };
@@ -113,7 +148,7 @@ function LoginForm() {
 
         <div style={{ marginTop: '24px', textAlign: 'center', fontSize: '14px', color: 'var(--text-light)' }}>
           Don&apos;t have an account?{' '}
-          <Link href="/register" className="form-link">
+          <Link href="/register" prefetch={false} className="form-link">
             Apply Now
           </Link>
         </div>

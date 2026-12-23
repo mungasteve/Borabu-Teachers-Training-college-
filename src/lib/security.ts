@@ -180,7 +180,7 @@ export function validatePhoneNumber(
  */
 export function sanitizeIndexNo(indexNo: unknown): string {
   if (typeof indexNo !== 'string') return '';
-  return indexNo.replace(/[^0-9]/g, '').slice(0, 15);
+  return indexNo.replace(/[^0-9/]/g, '').slice(0, 16);
 }
 
 /**
