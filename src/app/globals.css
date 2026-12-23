@@ -139,7 +139,7 @@ button, input, select, textarea {
 }
 
 .logo-icon {
-  width: 42px;
+  width: 54px;
   height: 42px;
   background: #ffffff;
   color: var(--primary-navy);
@@ -148,14 +148,14 @@ button, input, select, textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px;
+  padding: 2px 3px;
   overflow: hidden;
   font-family: var(--font-heading);
   font-weight: 700;
   font-size: 19px;
   line-height: 1;
   flex-shrink: 0;
-  box-shadow: 0 1px 3px rgba(14, 26, 37, 0.12);
+  box-shadow: 0 1px 3px rgba(14, 26, 37, 0.14);
 }
 
 .logo-badge-img {
@@ -1300,8 +1300,8 @@ button, input, select, textarea {
   }
 
   .logo-icon {
-    width: 36px;
-    height: 36px;
+    width: 48px;
+    height: 38px;
     font-size: 17px;
   }
 

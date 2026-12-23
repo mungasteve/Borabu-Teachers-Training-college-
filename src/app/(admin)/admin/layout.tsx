@@ -33,7 +33,7 @@ export default async function AdminLayout({
         <div className="container nav-container" style={{ height: 'auto', minHeight: '70px', padding: '10px 20px', flexWrap: 'wrap', gap: '12px' }}>
           <Link href="/" className="logo-link">
             <div className="logo-icon">
-              <img src="/images/bttc-badge.png" alt="Borabu TTC official badge" className="logo-badge-img" />
+              <img src="/images/bttc-badge.png?v=2" alt="Borabu TTC official badge" className="logo-badge-img" />
             </div>
             <div className="logo-text">
               <h1 className="logo-title" style={{ color: 'white' }}>BORABU TTC</h1>

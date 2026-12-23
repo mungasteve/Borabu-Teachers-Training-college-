@@ -133,7 +133,7 @@ export default function Navbar() {
         <Link href="/" className="logo-link" id="nav-brand-logo">
           <div className="logo-icon">
             <img
-              src="/images/bttc-badge.png"
+              src="/images/bttc-badge.png?v=2"
               alt="Borabu Teachers Training College official badge"
               className="logo-badge-img"
             />

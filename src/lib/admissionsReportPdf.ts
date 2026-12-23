@@ -1,7 +1,25 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
 import { COLLEGE_INFO } from './collegeInfo';
+
+let cachedBadgeDataUri: string | null | undefined;
+function getCollegeBadgeDataUri(): string | null {
+  if (cachedBadgeDataUri !== undefined) return cachedBadgeDataUri;
+  try {
+    const badgePath = path.join(process.cwd(), 'public', 'images', 'bttc-badge.png');
+    if (fs.existsSync(badgePath)) {
+      cachedBadgeDataUri = `data:image/png;base64,${fs.readFileSync(badgePath).toString('base64')}`;
+      return cachedBadgeDataUri;
+    }
+  } catch {
+    // Fallback cleanly to vector crest
+  }
+  cachedBadgeDataUri = null;
+  return null;
+}
 
 export interface AdmissionsReportRow {
   id: string;
@@ -264,8 +282,13 @@ function drawFirstPageLetterhead(doc: jsPDF, meta: AdmissionsReportMeta): number
   // Subtle corner frame lines
   const headerTop = 10;
 
-  // Vector College Crest
-  drawCollegeCrest(doc, MARGIN_X + 11.5, headerTop + 12.2, 23);
+  // Real official college badge (with vector crest fallback)
+  const badgeUri = getCollegeBadgeDataUri();
+  if (badgeUri) {
+    doc.addImage(badgeUri, 'PNG', MARGIN_X, headerTop + 4.2, 23.5, 15.5);
+  } else {
+    drawCollegeCrest(doc, MARGIN_X + 11.5, headerTop + 12.2, 23);
+  }
 
   // Institutional Title Block
   const textX = MARGIN_X + 27;
@@ -351,7 +374,12 @@ function drawContinuationHeader(doc: jsPDF, meta: AdmissionsReportMeta): number 
   doc.setFillColor(...COLORS.gold);
   doc.rect(0, 2.2, PAGE_W, 0.7, 'F');
 
-  drawCollegeCrest(doc, MARGIN_X + 4.4, 9.6, 8.8);
+  const badgeUri = getCollegeBadgeDataUri();
+  if (badgeUri) {
+    doc.addImage(badgeUri, 'PNG', MARGIN_X, 5.8, 9.2, 6.1);
+  } else {
+    drawCollegeCrest(doc, MARGIN_X + 4.4, 9.6, 8.8);
+  }
 
   doc.setFont('times', 'bold');
   doc.setFontSize(10.5);

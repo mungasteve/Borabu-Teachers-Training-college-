@@ -86,8 +86,8 @@ export default function RegisterPage() {
       <div className="form-card" style={{ margin: '0', maxWidth: '520px' }}>
         <div style={{ textAlign: 'center', marginBottom: '20px' }}>
           <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
-            <div className="logo-icon" style={{ width: '40px', height: '40px' }}>
-              <img src="/images/bttc-badge.png" alt="Borabu TTC official badge" className="logo-badge-img" />
+            <div className="logo-icon">
+              <img src="/images/bttc-badge.png?v=2" alt="Borabu TTC official badge" className="logo-badge-img" />
             </div>
             <span style={{ fontSize: '18px', fontWeight: '800', color: 'var(--text-dark)' }}>BORABU TTC</span>
           </Link>
