@@ -18,8 +18,11 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
     }
 
+    const STAFF_ROLES = ['admissions_officer', 'admin', 'super_admin'];
+    const isStaff = STAFF_ROLES.includes(user.role);
+
     let tickets;
-    if (user.role === 'applicant') {
+    if (!isStaff) {
       tickets = await prisma.ticket.findMany({
         where: { userId: user.id },
         include: {
@@ -30,7 +33,7 @@ export async function GET(req: Request) {
         orderBy: { updatedAt: 'desc' },
       });
     } else {
-      // Admin/Officer
+      // Authorized staff
       tickets = await prisma.ticket.findMany({
         include: {
           user: {
@@ -78,9 +81,9 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { subject: rawSubject, category: rawCategory, message: rawMessage } = body;
 
-    const subject = sanitizeString(rawSubject);
-    const category = sanitizeString(rawCategory);
-    const message = sanitizeString(rawMessage);
+    const subject = sanitizeString(rawSubject).slice(0, 160);
+    const category = sanitizeString(rawCategory).slice(0, 40);
+    const message = sanitizeString(rawMessage).slice(0, 4000);
 
     if (!subject || !category || !message) {
       return NextResponse.json(

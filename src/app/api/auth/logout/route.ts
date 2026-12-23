@@ -21,17 +21,3 @@ export async function POST() {
     );
   }
 }
-
-export async function GET() {
-  try {
-    const cookieStore = await cookies();
-    cookieStore.delete('auth-token');
-    return NextResponse.json({ message: 'Logged out successfully' });
-  } catch (error: any) {
-    console.error('Logout error:', error);
-    return NextResponse.json(
-      { error: 'Internal server error during logout.' },
-      { status: 500 }
-    );
-  }
-}

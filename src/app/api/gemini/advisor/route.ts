@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { NextResponse } from 'next/server';
+import { checkRateLimit, sanitizeString } from '@/lib/security';
 
 const BTTC_KNOWLEDGE_BASE = `
 You are the official Borabu Teachers Training College (BTTC) Academic & Admissions AI Advisor.
@@ -85,12 +86,23 @@ function getFallbackResponse(query: string): string {
 }
 
 export async function POST(req: Request) {
+  const rl = checkRateLimit(req, { limit: 20, windowMs: 60 * 1000, keyPrefix: 'rl:advisor' });
+  if (!rl.allowed && rl.errorResponse) {
+    return rl.errorResponse;
+  }
+
   try {
     const body = await req.json();
-    const { message, history } = body;
+    const rawMessage = body?.message;
+    const history = body?.history;
 
-    if (!message || typeof message !== 'string') {
+    if (!rawMessage || typeof rawMessage !== 'string') {
       return NextResponse.json({ error: 'Message is required.' }, { status: 400 });
+    }
+
+    const message = sanitizeString(rawMessage).slice(0, 1000);
+    if (!message) {
+      return NextResponse.json({ error: 'Message cannot be empty.' }, { status: 400 });
     }
 
     const apiKey = process.env.GEMINI_API_KEY;
@@ -111,7 +123,14 @@ export async function POST(req: Request) {
     });
 
     const conversationContext = Array.isArray(history) && history.length > 0
-      ? history.slice(-4).map((h: { role: string; content: string }) => `${h.role === 'user' ? 'User' : 'Advisor'}: ${h.content}`).join('\n')
+      ? history
+          .slice(-4)
+          .filter((h: any) => h && typeof h.content === 'string')
+          .map((h: { role: string; content: string }) => {
+            const label = h.role === 'user' ? 'User' : 'Advisor';
+            return `${label}: ${sanitizeString(h.content).slice(0, 600)}`;
+          })
+          .join('\n')
       : '';
 
     const promptText = `

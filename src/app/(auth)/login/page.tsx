@@ -40,8 +40,13 @@ function LoginForm() {
       // Determine redirection path
       const role = data.user?.role;
       const redirectParam = searchParams.get('redirect');
-      
-      if (redirectParam) {
+      const isSafeInternalRedirect =
+        typeof redirectParam === 'string' &&
+        redirectParam.startsWith('/') &&
+        !redirectParam.startsWith('//') &&
+        !redirectParam.includes('\\');
+
+      if (isSafeInternalRedirect && redirectParam) {
         router.push(redirectParam);
       } else if (role === 'applicant') {
         router.push('/dashboard');

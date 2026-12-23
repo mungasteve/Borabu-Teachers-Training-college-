@@ -5,6 +5,7 @@
  * and CSRF validation engine (src/lib/security.ts).
  */
 
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
@@ -71,11 +72,18 @@ export async function POST(req: Request) {
       ? 'https://api.safaricom.co.ke' 
       : 'https://sandbox.safaricom.co.ke';
 
-    // If credentials are missing in dev/sandbox, log a warning and return simulation parameters
-    if (!consumerKey || !consumerSecret) {
+    // Block simulated payments and sandbox default passkey in production mode
+    if (!consumerKey || !consumerSecret || (mpesaEnv === 'production' && (!process.env.MPESA_SHORTCODE || !process.env.MPESA_PASSKEY))) {
+      if (mpesaEnv === 'production') {
+        return NextResponse.json(
+          { error: 'M-Pesa payment gateway is not fully configured for live transactions.' },
+          { status: 503 }
+        );
+      }
+
       console.warn('[M-Pesa API Warning] Missing MPESA_CONSUMER_KEY/SECRET. Running in Simulated Sandbox mode.');
       
-      const mockCheckoutId = 'ws_CO_MOCK_' + Math.random().toString(36).substring(2, 12).toUpperCase();
+      const mockCheckoutId = 'ws_CO_MOCK_' + crypto.randomBytes(6).toString('hex').toUpperCase();
 
       // Save mock request details to DB to allow manual status query simulations
       await prisma.application.update({
@@ -134,7 +142,7 @@ export async function POST(req: Request) {
       TransactionDesc: `TTC Portal App Fee - ${user.fullName}`,
     };
 
-    console.log('[Daraja API] Initiating STK request:', stkUrl, payload);
+    console.log('[Daraja API] Initiating STK request for application:', applicationId);
 
     const stkRes = await fetch(stkUrl, {
       method: 'POST',

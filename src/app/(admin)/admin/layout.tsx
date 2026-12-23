@@ -73,6 +73,22 @@ export default async function AdminLayout({
           </Link>
 
           <Link 
+            href="/admin/content" 
+            className="btn portal-nav-link" 
+            style={{ 
+              justifyContent: 'flex-start', 
+              padding: '10px 14px', 
+              fontSize: '13px',
+              border: 'none',
+              background: 'transparent',
+              color: 'var(--text-dark)',
+              textAlign: 'left'
+            }}
+          >
+            📝 Website Content &amp; Fees
+          </Link>
+
+          <Link 
             href="/admin/rules" 
             className="btn portal-nav-link" 
             style={{ 
@@ -85,7 +101,7 @@ export default async function AdminLayout({
               textAlign: 'left'
             }}
           >
-            ⚙️ Manage Entry Rules
+            ⚙️ Courses &amp; Entry Rules
           </Link>
 
           <Link 

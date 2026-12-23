@@ -1,9 +1,24 @@
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { cookies } from 'next/headers';
 import { prisma } from './db';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'borabu-ttc-production-secure-fallback-key-2026';
+const globalForAuth = globalThis as unknown as { __bttcJwtSecret?: string };
+
+function getJwtSecret(): string {
+  const configured = process.env.JWT_SECRET?.trim();
+  if (configured && configured.length >= 16) {
+    return configured;
+  }
+  if (!globalForAuth.__bttcJwtSecret) {
+    if (process.env.NODE_ENV === 'production') {
+      console.warn('SECURITY WARNING: JWT_SECRET environment variable is not set or too short. Using an ephemeral random signing key (sessions will reset on restart). Set JWT_SECRET in your deployment environment.');
+    }
+    globalForAuth.__bttcJwtSecret = crypto.randomBytes(32).toString('hex');
+  }
+  return globalForAuth.__bttcJwtSecret;
+}
 
 export function hashPassword(password: string): string {
   const salt = bcrypt.genSaltSync(12); // Strengthen salt rounds to 12
@@ -16,7 +31,7 @@ export function comparePassword(password: string, hash: string): boolean {
 }
 
 export function signToken(payload: { userId: string; role: string }): string {
-  return jwt.sign(payload, JWT_SECRET, {
+  return jwt.sign(payload, getJwtSecret(), {
     expiresIn: '7d',
     algorithm: 'HS256',
   });
@@ -25,7 +40,7 @@ export function signToken(payload: { userId: string; role: string }): string {
 export function verifyToken(token: string): { userId: string; role: string } | null {
   try {
     if (!token || typeof token !== 'string') return null;
-    return jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) as { userId: string; role: string };
+    return jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] }) as { userId: string; role: string };
   } catch (error) {
     return null;
   }

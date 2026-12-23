@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
 import { generateAdmissionLetterPdf } from '@/lib/pdf';
+import { sanitizeString } from '@/lib/security';
 
 export async function POST(req: Request) {
   try {
@@ -11,10 +12,15 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { applicationIds, decision, notes } = body;
+    const { applicationIds, decision, notes: rawNotes } = body ?? {};
+    const notes = typeof rawNotes === 'string' ? sanitizeString(rawNotes).slice(0, 1000) : '';
 
     if (!Array.isArray(applicationIds) || applicationIds.length === 0) {
       return NextResponse.json({ error: 'applicationIds array is required and must not be empty.' }, { status: 400 });
+    }
+
+    if (applicationIds.length > 50 || !applicationIds.every((item) => typeof item === 'string' && item.trim().length > 0)) {
+      return NextResponse.json({ error: 'Invalid applicationIds batch (maximum 50 applications per request).' }, { status: 400 });
     }
 
     if (!decision || !['approve', 'reject'].includes(decision)) {

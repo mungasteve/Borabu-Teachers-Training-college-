@@ -9,6 +9,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
 import { generateAdmissionLetterPdf } from '@/lib/pdf';
+import { sanitizeString } from '@/lib/security';
 
 export async function POST(
   req: Request,
@@ -22,7 +23,8 @@ export async function POST(
 
     const { id } = await params;
     const body = await req.json();
-    const { decision, notes } = body;
+    const { decision, notes: rawNotes } = body ?? {};
+    const notes = typeof rawNotes === 'string' ? sanitizeString(rawNotes).slice(0, 1000) : '';
 
     if (!decision || !['approve', 'reject'].includes(decision)) {
       return NextResponse.json(

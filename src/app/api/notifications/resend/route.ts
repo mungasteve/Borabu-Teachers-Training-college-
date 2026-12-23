@@ -9,8 +9,14 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
 import { sendEmail, sendSMS } from '@/lib/notifications';
+import { checkRateLimit } from '@/lib/security';
 
 export async function POST(req: Request) {
+  const rl = checkRateLimit(req, { limit: 5, windowMs: 60 * 1000, keyPrefix: 'rl:notif-resend' });
+  if (!rl.allowed && rl.errorResponse) {
+    return rl.errorResponse;
+  }
+
   try {
     const user = await getSessionUser();
     if (!user) {
@@ -18,7 +24,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { notificationId } = body;
+    const { notificationId } = body ?? {};
 
     if (!notificationId) {
       return NextResponse.json({ error: 'Notification ID is required.' }, { status: 400 });

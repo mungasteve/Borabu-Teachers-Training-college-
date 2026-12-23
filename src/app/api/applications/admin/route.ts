@@ -21,9 +21,11 @@ export async function GET(req: Request) {
     const programmeId = searchParams.get('programmeId');
     const search = searchParams.get('search');
     
-    // Server-side pagination parameters
-    const page = parseInt(searchParams.get('page') || '1', 10);
-    const limit = parseInt(searchParams.get('limit') || '10', 10);
+    // Server-side pagination parameters (validated & clamped)
+    const rawPage = Number.parseInt(searchParams.get('page') || '1', 10);
+    const rawLimit = Number.parseInt(searchParams.get('limit') || '10', 10);
+    const page = Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1;
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 100) : 10;
     const skip = (page - 1) * limit;
 
     const whereClause: any = {};

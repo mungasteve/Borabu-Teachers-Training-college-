@@ -8,7 +8,9 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
-import { sanitizeString } from '@/lib/security';
+import { checkRateLimit, sanitizeString } from '@/lib/security';
+
+const STAFF_ROLES = ['admissions_officer', 'admin', 'super_admin'];
 
 export async function GET(
   req: Request,
@@ -51,8 +53,8 @@ export async function GET(
       return NextResponse.json({ error: 'Ticket not found.' }, { status: 404 });
     }
 
-    // Authorization: User must be either the ticket owner or admin/officer
-    if (user.role === 'applicant' && ticket.userId !== user.id) {
+    // Authorization: User must be either the ticket owner or authorized staff
+    if (ticket.userId !== user.id && !STAFF_ROLES.includes(user.role)) {
       return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
     }
 
@@ -76,10 +78,15 @@ export async function POST(
       return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
     }
 
+    const rl = checkRateLimit(req, { limit: 20, windowMs: 60 * 1000, keyPrefix: 'ticket-reply' });
+    if (!rl.allowed && rl.errorResponse) {
+      return rl.errorResponse;
+    }
+
     const { id } = await params;
     const body = await req.json();
-    const { message: rawMessage } = body;
-    const message = sanitizeString(rawMessage);
+    const { message: rawMessage } = body ?? {};
+    const message = sanitizeString(rawMessage).slice(0, 4000);
 
     if (!message) {
       return NextResponse.json({ error: 'Message content cannot be empty.' }, { status: 400 });
@@ -94,7 +101,7 @@ export async function POST(
     }
 
     // Authorization
-    if (user.role === 'applicant' && ticket.userId !== user.id) {
+    if (ticket.userId !== user.id && !STAFF_ROLES.includes(user.role)) {
       return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
     }
 

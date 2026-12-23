@@ -22,8 +22,9 @@ export async function POST(
       return NextResponse.json({ error: 'Ticket not found.' }, { status: 404 });
     }
 
-    // Authorization: User must be either the owner or an admin/officer
-    if (user.role === 'applicant' && ticket.userId !== user.id) {
+    // Authorization: User must be either the owner or authorized staff
+    const staffRoles = ['admissions_officer', 'admin', 'super_admin'];
+    if (ticket.userId !== user.id && !staffRoles.includes(user.role)) {
       return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
     }
 

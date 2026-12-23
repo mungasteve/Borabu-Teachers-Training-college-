@@ -5,6 +5,7 @@
  * and CSRF validation engine (src/lib/security.ts).
  */
 
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
@@ -91,27 +92,55 @@ export async function POST(req: Request) {
       }
 
       const fileExtension = path.extname(file.name).toLowerCase();
-      const allowedExtensions = ['.pdf', '.jpg', '.jpeg', '.png'];
-      if (!allowedExtensions.includes(fileExtension)) {
+      const mimeByExtension: Record<string, string> = {
+        '.pdf': 'application/pdf',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.png': 'image/png',
+      };
+      const safeMimeType = mimeByExtension[fileExtension];
+      if (!safeMimeType) {
         return NextResponse.json({ error: 'Allowed deposit slip formats: PDF, JPG, PNG' }, { status: 400 });
       }
 
-      // Save slip with serverless fallback
+      // Save slip with magic-byte validation and serverless fallback
       const arrayBuffer = await file.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
+      const isPdf = buffer.length >= 4 && buffer[0] === 0x25 && buffer[1] === 0x50 && buffer[2] === 0x44 && buffer[3] === 0x46;
+      const isJpeg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+      const isPng =
+        buffer.length >= 8 &&
+        buffer[0] === 0x89 &&
+        buffer[1] === 0x50 &&
+        buffer[2] === 0x4e &&
+        buffer[3] === 0x47 &&
+        buffer[4] === 0x0d &&
+        buffer[5] === 0x0a &&
+        buffer[6] === 0x1a &&
+        buffer[7] === 0x0a;
+      const validSignature =
+        (fileExtension === '.pdf' && isPdf) ||
+        ((fileExtension === '.jpg' || fileExtension === '.jpeg') && isJpeg) ||
+        (fileExtension === '.png' && isPng);
+      if (!validSignature) {
+        return NextResponse.json({ error: 'Deposit slip content does not match the declared file format.' }, { status: 400 });
+      }
 
+      const safeAppId = applicationId.replace(/[^a-zA-Z0-9_-]/g, '');
+      const uploadsDir = path.resolve(process.cwd(), 'public', 'uploads');
       try {
-        const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
         if (!fs.existsSync(uploadsDir)) {
           fs.mkdirSync(uploadsDir, { recursive: true });
         }
-        const uniqueFileName = `${applicationId}_slip_${Date.now()}${fileExtension}`;
-        const filePath = path.join(uploadsDir, uniqueFileName);
+        const uniqueFileName = `${safeAppId}_slip_${Date.now()}${fileExtension}`;
+        const filePath = path.resolve(uploadsDir, uniqueFileName);
+        if (!filePath.startsWith(uploadsDir + path.sep)) {
+          return NextResponse.json({ error: 'Invalid upload destination path.' }, { status: 400 });
+        }
         fs.writeFileSync(filePath, buffer);
         fileUrl = `/uploads/${uniqueFileName}`;
-      } catch (fsErr) {
-        const mimeType = file.type || 'image/jpeg';
-        fileUrl = `data:${mimeType};base64,${buffer.toString('base64')}`;
+      } catch {
+        fileUrl = `data:${safeMimeType};base64,${buffer.toString('base64')}`;
       }
     } else {
       return NextResponse.json({ error: 'Invalid payment method.' }, { status: 400 });
@@ -119,7 +148,7 @@ export async function POST(req: Request) {
 
     // Automated Verification logic:
     // Manual entries trigger automated check: we immediately verify the transaction
-    const receiptNumber = 'REC-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+    const receiptNumber = 'REC-' + crypto.randomBytes(4).toString('hex').toUpperCase();
     const receiptUrl = await generatePaymentReceiptPdf(receiptNumber, {
       applicantName: user.fullName,
       email: user.email,

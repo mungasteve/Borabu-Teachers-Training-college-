@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
@@ -46,12 +47,19 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'No active M-Pesa checkout session found for this application.' }, { status: 400 });
     }
 
-    // 1. Simulated Sandbox Mode Fallback
+    // 1. Simulated Sandbox Mode Fallback (never permitted in production)
     if (checkoutRequestId.startsWith('ws_CO_MOCK_')) {
+      if (process.env.MPESA_ENV === 'production') {
+        return NextResponse.json(
+          { error: 'Simulated payment verification is disabled in production.' },
+          { status: 503 }
+        );
+      }
+
       console.log(`[M-Pesa API Status Check] Simulating successful verification for mock code: ${checkoutRequestId}`);
 
-      const mockMpesaCode = 'MOCK_' + Math.random().toString(36).substring(2, 10).toUpperCase();
-      const receiptNumber = 'REC-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+      const mockMpesaCode = 'MOCK_' + crypto.randomBytes(4).toString('hex').toUpperCase();
+      const receiptNumber = 'REC-' + crypto.randomBytes(4).toString('hex').toUpperCase();
 
       // Generate receipt PDF
       const receiptUrl = await generatePaymentReceiptPdf(receiptNumber, {
@@ -114,8 +122,8 @@ export async function GET(req: Request) {
       ? 'https://api.safaricom.co.ke' 
       : 'https://sandbox.safaricom.co.ke';
 
-    if (!consumerKey || !consumerSecret) {
-      return NextResponse.json({ error: 'M-Pesa API configurations are missing on the server.' }, { status: 500 });
+    if (!consumerKey || !consumerSecret || (mpesaEnv === 'production' && (!process.env.MPESA_SHORTCODE || !process.env.MPESA_PASSKEY))) {
+      return NextResponse.json({ error: 'M-Pesa API configurations are missing on the server.' }, { status: 503 });
     }
 
     // Get Access Token
@@ -144,7 +152,7 @@ export async function GET(req: Request) {
       CheckoutRequestID: checkoutRequestId,
     };
 
-    console.log('[Daraja API] Querying transaction status:', queryUrl, payload);
+    console.log('[Daraja API] Querying transaction status for application:', applicationId);
 
     const queryRes = await fetch(queryUrl, {
       method: 'POST',
@@ -172,7 +180,7 @@ export async function GET(req: Request) {
     if (resultCode === '0') {
       // Payment Successful!
       const safaricomReference = 'MPESA_' + checkoutRequestId.slice(-8).toUpperCase();
-      const receiptNumber = 'REC-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+      const receiptNumber = 'REC-' + crypto.randomBytes(4).toString('hex').toUpperCase();
 
       // Generate receipt
       const receiptUrl = await generatePaymentReceiptPdf(receiptNumber, {

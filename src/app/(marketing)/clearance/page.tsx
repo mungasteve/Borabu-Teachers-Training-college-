@@ -79,12 +79,20 @@ export default function ClearancePage() {
     clearanceDate: new Date().toISOString().split('T')[0],
   });
 
+  const escapeHtml = (value: string) =>
+    value
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
   const handleDownloadWordDoc = () => {
     const rowsHtml = CLEARANCE_DEPARTMENTS.map(
       (d) => `
       <tr>
         <td style="border:1px solid #1e293b;padding:8px;text-align:center;">${d.no}</td>
-        <td style="border:1px solid #1e293b;padding:8px;"><strong>${d.department}</strong><br/><span style="font-size:10pt;color:#475569;">${d.item}</span></td>
+        <td style="border:1px solid #1e293b;padding:8px;"><strong>${escapeHtml(d.department)}</strong><br/><span style="font-size:10pt;color:#475569;">${escapeHtml(d.item)}</span></td>
         <td style="border:1px solid #1e293b;padding:8px;width:110px;"></td>
         <td style="border:1px solid #1e293b;padding:8px;width:120px;"></td>
         <td style="border:1px solid #1e293b;padding:8px;width:90px;"></td>
@@ -99,25 +107,25 @@ export default function ClearancePage() {
 <body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#0f172a;">
   <div style="text-align:center;border-bottom:2px solid #142439;padding-bottom:10px;margin-bottom:16px;">
     <h1 style="margin:0;font-size:18pt;color:#142439;">BORABU TEACHERS TRAINING COLLEGE</h1>
-    <p style="margin:4px 0 0;font-size:10pt;">${COLLEGE_INFO.postalAddress} | ${COLLEGE_INFO.county} | Tel: ${COLLEGE_INFO.phones.slice(0, 2).join(' / ')}</p>
+    <p style="margin:4px 0 0;font-size:10pt;">${escapeHtml(COLLEGE_INFO.postalAddress)} | ${escapeHtml(COLLEGE_INFO.county)} | Tel: ${escapeHtml(COLLEGE_INFO.phones.slice(0, 2).join(' / '))}</p>
     <h2 style="margin:10px 0 0;font-size:14pt;text-decoration:underline;">STUDENT CLEARANCE FORM</h2>
   </div>
   <table style="width:100%;border-collapse:collapse;margin-bottom:16px;font-size:10.5pt;">
     <tr>
-      <td style="padding:5px;width:50%;"><strong>Student Full Name:</strong> ${form.fullName || '______________________________'}</td>
-      <td style="padding:5px;width:50%;"><strong>Admission No:</strong> ${form.admissionNo || '_______________________'}</td>
+      <td style="padding:5px;width:50%;"><strong>Student Full Name:</strong> ${escapeHtml(form.fullName || '______________________________')}</td>
+      <td style="padding:5px;width:50%;"><strong>Admission No:</strong> ${escapeHtml(form.admissionNo || '_______________________')}</td>
     </tr>
     <tr>
-      <td style="padding:5px;"><strong>National ID No:</strong> ${form.idNumber || '______________________________'}</td>
-      <td style="padding:5px;"><strong>Phone Number:</strong> ${form.phone || '_______________________'}</td>
+      <td style="padding:5px;"><strong>National ID No:</strong> ${escapeHtml(form.idNumber || '______________________________')}</td>
+      <td style="padding:5px;"><strong>Phone Number:</strong> ${escapeHtml(form.phone || '_______________________')}</td>
     </tr>
     <tr>
-      <td style="padding:5px;"><strong>Programme:</strong> ${form.programme}</td>
-      <td style="padding:5px;"><strong>Year / Class:</strong> ${form.yearOfStudy}</td>
+      <td style="padding:5px;"><strong>Programme:</strong> ${escapeHtml(form.programme)}</td>
+      <td style="padding:5px;"><strong>Year / Class:</strong> ${escapeHtml(form.yearOfStudy)}</td>
     </tr>
     <tr>
-      <td style="padding:5px;"><strong>Reason for Clearance:</strong> ${form.reason}</td>
-      <td style="padding:5px;"><strong>Date:</strong> ${form.clearanceDate}</td>
+      <td style="padding:5px;"><strong>Reason for Clearance:</strong> ${escapeHtml(form.reason)}</td>
+      <td style="padding:5px;"><strong>Date:</strong> ${escapeHtml(form.clearanceDate)}</td>
     </tr>
   </table>
   <p style="font-size:10pt;margin-bottom:10px;"><em>This student must obtain clearance signatures and official rubber stamps from every department listed below before collecting certificates, transcripts, or transfer documents.</em></p>

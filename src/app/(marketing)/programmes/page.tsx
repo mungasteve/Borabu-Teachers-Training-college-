@@ -31,6 +31,7 @@ function ProgrammesCatalog() {
   const [search, setSearch] = useState(searchParams.get('q') || '');
   const [filterLevel, setFilterLevel] = useState(searchParams.get('level') || 'All');
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
 
   // Sync state values if query params change externally
   useEffect(() => {
@@ -41,13 +42,16 @@ function ProgrammesCatalog() {
   useEffect(() => {
     async function loadProgrammes() {
       try {
-        const res = await fetch('/api/programmes');
-        if (res.ok) {
-          const data = await res.json();
-          setProgrammes(data.programmes);
+        setFetchError('');
+        const res = await fetch('/api/programmes', { cache: 'no-store' });
+        if (!res.ok) {
+          throw new Error('Could not load programmes.');
         }
+        const data = await res.json();
+        setProgrammes(Array.isArray(data.programmes) ? data.programmes : []);
       } catch (err) {
         console.error('Failed to load teacher programmes:', err);
+        setFetchError('Unable to load programmes right now. Please refresh or try again shortly.');
       } finally {
         setLoading(false);
       }
@@ -134,6 +138,10 @@ function ProgrammesCatalog() {
       {loading ? (
         <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-light)' }}>
           Loading teacher education programmes...
+        </div>
+      ) : fetchError ? (
+        <div className="alert alert-danger" style={{ textAlign: 'center' }}>
+          {fetchError}
         </div>
       ) : filtered.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-light)', background: 'var(--bg-card)', border: '1px solid var(--border-light)', borderRadius: 'var(--radius-md)' }}>

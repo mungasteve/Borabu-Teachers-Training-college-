@@ -23,8 +23,8 @@ export default function RegisterPage() {
       return;
     }
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters long.');
+    if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
+      setError('Password must be at least 8 characters and include letters and numbers.');
       return;
     }
 
@@ -118,7 +118,7 @@ export default function RegisterPage() {
               <input
                 type="password"
                 required
-                placeholder="Create password (min 6 characters)"
+                placeholder="Min 8 chars, letters & numbers"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="form-input"

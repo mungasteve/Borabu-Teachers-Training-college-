@@ -1,19 +1,18 @@
 'use client';
 
-import { useState } from 'react';
-import Image from 'next/image';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Printer, Download, Eye, X, Building2, Smartphone, FileCheck2 } from 'lucide-react';
 import {
-  ANNEX_5_CORE_ITEMS,
-  ANNEX_5_OTHER_ITEMS,
-  ANNEX_5_TERMLY_BREAKDOWN,
-  ANNEX_5_TITLE,
-  COLLEGE_INFO,
-} from '@/lib/collegeInfo';
+  DEFAULT_COLLEGE_PROFILE,
+  DEFAULT_FEE_STRUCTURE,
+  getSafeHref,
+  type CollegeProfileContent,
+  type FeeScheduleContent,
+} from '@/lib/siteContentTypes';
 
 function fmt(val: number | null): string {
-  if (val === null) return '-';
+  if (val === null || val === undefined) return '-';
   return val.toLocaleString('en-KE', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -23,16 +22,37 @@ function fmt(val: number | null): string {
 export default function FeesPage() {
   const [activeTab, setActiveTab] = useState<'annex5' | 'other'>('annex5');
   const [showScanModal, setShowScanModal] = useState(false);
+  const [fees, setFees] = useState<FeeScheduleContent>(DEFAULT_FEE_STRUCTURE);
+  const [profile, setProfile] = useState<CollegeProfileContent>(DEFAULT_COLLEGE_PROFILE);
+
+  useEffect(() => {
+    fetch('/api/site-content', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.feeStructure) setFees(data.feeStructure);
+        if (data?.collegeProfile) setProfile(data.collegeProfile);
+      })
+      .catch(() => {
+        // Keep default verified Annex 5 schedule if offline
+      });
+  }, []);
+
+  const grandTotalRow =
+    fees.otherItems.find((i) => i.isGrandTotal) ||
+    fees.coreItems.find((i) => i.isTotal) ||
+    null;
+
+  const safeScanUrl = getSafeHref(
+    fees.scanImageUrl,
+    DEFAULT_FEE_STRUCTURE.scanImageUrl
+  );
 
   return (
     <div className="container page-shell">
       <header className="section-header" style={{ marginBottom: '36px' }}>
-        <span className="section-tag">Official Financial Information &middot; 2025/2026</span>
-        <h1 className="section-title">College Fees Structure</h1>
-        <p className="section-desc">
-          Approved official DPTE and DTE fees structure (Annex 5) for Borabu Teachers Training
-          College, including termly breakdown and verified Equity Bank and M-Pesa payment details.
-        </p>
+        <span className="section-tag">{fees.badgeLabel}</span>
+        <h1 className="section-title">{fees.pageTitle}</h1>
+        <p className="section-desc">{fees.pageDescription}</p>
       </header>
 
       {/* Action Tabs & Controls */}
@@ -68,8 +88,8 @@ export default function FeesPage() {
             <span>View Stamped Original</span>
           </button>
           <a
-            href={COLLEGE_INFO.officialPhotos.feeStructureScan}
-            download="Borabu-TTC-Annex-5-Fees-Structure-2025-2026.jpeg"
+            href={safeScanUrl}
+            download={fees.scanDownloadName || 'Borabu-TTC-Fees-Structure.jpeg'}
             className="btn btn-secondary"
           >
             <Download size={15} />
@@ -87,11 +107,9 @@ export default function FeesPage() {
           {/* Main Official Annex 5 Table */}
           <section className="card fees-sheet-card">
             <div className="fees-sheet-header">
-              <p className="fees-sheet-college">BORABU TEACHERS TRAINING COLLEGE</p>
-              <h2 className="fees-sheet-title">{ANNEX_5_TITLE}</h2>
-              <p className="fees-sheet-sub">
-                All amounts in Kenya Shillings (KES) &middot; Official stamped schedule
-              </p>
+              <p className="fees-sheet-college">{fees.sheetCollegeName}</p>
+              <h2 className="fees-sheet-title">{fees.sheetTitle}</h2>
+              <p className="fees-sheet-sub">{fees.sheetSubtitle}</p>
             </div>
 
             <div className="responsive-table-wrapper" style={{ marginBottom: 0 }}>
@@ -106,9 +124,9 @@ export default function FeesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {ANNEX_5_CORE_ITEMS.map((item) => (
+                  {fees.coreItems.map((item, idx) => (
                     <tr
-                      key={item.sno}
+                      key={`core-${item.sno}-${idx}`}
                       className={
                         item.isSubtotal
                           ? 'row-subtotal'
@@ -130,9 +148,9 @@ export default function FeesPage() {
                     <td colSpan={4}>OTHERS</td>
                   </tr>
 
-                  {ANNEX_5_OTHER_ITEMS.map((item) => (
+                  {fees.otherItems.map((item, idx) => (
                     <tr
-                      key={item.sno}
+                      key={`other-${item.sno}-${idx}`}
                       className={item.isGrandTotal ? 'row-grand-total' : undefined}
                     >
                       <td className="col-sno">{item.sno}.</td>
@@ -148,8 +166,8 @@ export default function FeesPage() {
                     <td colSpan={4}>FEE TERMLY BREAK DOWN</td>
                   </tr>
 
-                  {ANNEX_5_TERMLY_BREAKDOWN.map((item) => (
-                    <tr key={item.sno} className="row-termly">
+                  {fees.termlyBreakdown.map((item, idx) => (
+                    <tr key={`term-${item.sno}-${idx}`} className="row-termly">
                       <td className="col-sno">{item.sno}.</td>
                       <td>{item.votehead}</td>
                       <td className="col-num">{fmt(item.year1)}</td>
@@ -162,12 +180,9 @@ export default function FeesPage() {
             </div>
 
             <div className="fees-footnote">
+              <p>{fees.footnote}</p>
               <p>
-                * KNEC assessment fees, practicum items, KUCCPS fee, track-suit, hockey stick,
-                games kit, student ID, and admission fee are billed in Year 1 as indicated above.
-              </p>
-              <p>
-                Postal Address: <strong>{COLLEGE_INFO.postalAddress}</strong>
+                Postal Address: <strong>{profile.postalAddress}</strong>
               </p>
             </div>
           </section>
@@ -182,19 +197,19 @@ export default function FeesPage() {
               <dl className="payment-detail-list">
                 <div>
                   <dt>Bank Name</dt>
-                  <dd>{COLLEGE_INFO.bank.bankName}</dd>
+                  <dd>{profile.bankName}</dd>
                 </div>
                 <div>
                   <dt>Branch</dt>
-                  <dd>{COLLEGE_INFO.bank.branch}</dd>
+                  <dd>{profile.bankBranch}</dd>
                 </div>
                 <div>
                   <dt>Account Name</dt>
-                  <dd>{COLLEGE_INFO.bank.accountName}</dd>
+                  <dd>{profile.accountName}</dd>
                 </div>
                 <div>
                   <dt>Account Number</dt>
-                  <dd className="mono-highlight">{COLLEGE_INFO.bank.accountNumber}</dd>
+                  <dd className="mono-highlight">{profile.accountNumber}</dd>
                 </div>
               </dl>
             </div>
@@ -207,17 +222,17 @@ export default function FeesPage() {
               <dl className="payment-detail-list">
                 <div>
                   <dt>Paybill Business No.</dt>
-                  <dd className="mono-highlight">{COLLEGE_INFO.mpesa.paybill}</dd>
+                  <dd className="mono-highlight">{profile.mpesaPaybill}</dd>
                 </div>
                 <div>
                   <dt>Account Number Format</dt>
-                  <dd className="mono-highlight">{COLLEGE_INFO.mpesa.accountFormat}</dd>
+                  <dd className="mono-highlight">{profile.mpesaAccountFormat}</dd>
                 </div>
               </dl>
               <p style={{ fontSize: '13px', color: 'var(--text-light)', lineHeight: 1.55, marginTop: '12px' }}>
                 Replace <strong>ADM.NO</strong> with your official student admission number (e.g.{' '}
-                <code>816552#BTTC001</code>) and retain the M-Pesa confirmation message for
-                receipting at the Accounts Office.
+                <code>{profile.mpesaAccountFormat.replace('ADM.NO', 'BTTC001')}</code>) and retain
+                the M-Pesa confirmation message for receipting at the Accounts Office.
               </p>
             </div>
 
@@ -227,19 +242,31 @@ export default function FeesPage() {
               </h3>
               <div className="summary-year-row">
                 <span>1st Year (Incl. Boarding &amp; Others)</span>
-                <strong>KES 97,476</strong>
+                <strong>
+                  {grandTotalRow?.year1 !== null && grandTotalRow?.year1 !== undefined
+                    ? `KES ${grandTotalRow.year1.toLocaleString('en-KE')}`
+                    : '—'}
+                </strong>
               </div>
               <div className="summary-year-row">
                 <span>2nd Year (Incl. Boarding &amp; SBA)</span>
-                <strong>KES 68,076</strong>
+                <strong>
+                  {grandTotalRow?.year2 !== null && grandTotalRow?.year2 !== undefined
+                    ? `KES ${grandTotalRow.year2.toLocaleString('en-KE')}`
+                    : '—'}
+                </strong>
               </div>
               <div className="summary-year-row">
                 <span>3rd Year (Incl. Boarding &amp; SBA)</span>
-                <strong>KES 48,076</strong>
+                <strong>
+                  {grandTotalRow?.year3 !== null && grandTotalRow?.year3 !== undefined
+                    ? `KES ${grandTotalRow.year3.toLocaleString('en-KE')}`
+                    : '—'}
+                </strong>
               </div>
               <div className="summary-year-row summary-divider">
                 <span>Non-Boarding Deductions (Optional)</span>
-                <strong>See Accounts Office</strong>
+                <strong>{fees.nonBoardingNote}</strong>
               </div>
             </div>
 
@@ -265,13 +292,10 @@ export default function FeesPage() {
             Other Programme Fee Schedules
           </h2>
           <p style={{ color: 'var(--text-main)', fontSize: '15px', lineHeight: 1.65, marginBottom: '18px' }}>
-            Official stamped fee schedules for <strong>Upgrade Diplomas (UDPTE &amp; UDECTE)</strong>,{' '}
-            <strong>Certificate in ECDE</strong>, and <strong>Special Needs / Short Courses</strong>{' '}
-            will be published here once confirmed by the Finance Office upon resumption of term.
+            {fees.otherProgrammesNote}
           </p>
           <p style={{ color: 'var(--text-light)', fontSize: '14.5px', lineHeight: 1.65, marginBottom: '22px' }}>
-            In the meantime, please contact the Accounts &amp; Admissions Registry directly for
-            verified term invoices or use the official Equity Bank / Paybill details above.
+            {fees.otherProgrammesSubnote}
           </p>
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
             <button
@@ -300,7 +324,7 @@ export default function FeesPage() {
           <div className="modal-panel" style={{ maxWidth: '820px' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2 style={{ fontSize: '18px', color: 'var(--primary-navy)' }}>
-                Original Stamped Fee Structure (2025/2026)
+                Original Stamped Fee Structure
               </h2>
               <button
                 type="button"
@@ -312,13 +336,17 @@ export default function FeesPage() {
               </button>
             </div>
             <div style={{ padding: '16px', textAlign: 'center', background: 'var(--bg-main)' }}>
-              <Image
-                src={COLLEGE_INFO.officialPhotos.feeStructureScan}
-                alt="Stamped original Annex 5 Fees Structure for DPTE and DTE 2025/2026"
-                width={900}
-                height={1200}
-                style={{ width: '100%', height: 'auto', maxWidth: '680px', borderRadius: '6px' }}
-              />
+              {safeScanUrl.toLowerCase().endsWith('.pdf') ? (
+                <a href={safeScanUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
+                  Open Fee Structure PDF
+                </a>
+              ) : (
+                <img
+                  src={safeScanUrl}
+                  alt="Official stamped fee structure document"
+                  style={{ width: '100%', height: 'auto', maxWidth: '680px', borderRadius: '6px' }}
+                />
+              )}
             </div>
           </div>
         </div>

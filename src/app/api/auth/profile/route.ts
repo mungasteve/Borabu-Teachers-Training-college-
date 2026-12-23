@@ -5,9 +5,11 @@
  * and CSRF validation engine (src/lib/security.ts).
  */
 
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSessionUser, hashPassword } from '@/lib/auth';
+import { sanitizePhone, sanitizeString, validatePasswordStrength } from '@/lib/security';
 
 // GET: Retrieve user profile
 export async function GET() {
@@ -62,31 +64,31 @@ export async function PATCH(req: Request) {
       kinRelation,
       password,
       mfaEnabled,
-    } = body;
+    } = body ?? {};
 
-    const updateData: any = {};
+    const updateData: Record<string, unknown> = {};
 
-    if (fullName !== undefined) updateData.fullName = fullName;
-    if (phone !== undefined) updateData.phone = phone;
-    if (mailingAddress !== undefined) updateData.mailingAddress = mailingAddress;
-    if (kinName !== undefined) updateData.kinName = kinName;
-    if (kinPhone !== undefined) updateData.kinPhone = kinPhone;
-    if (kinRelation !== undefined) updateData.kinRelation = kinRelation;
+    if (fullName !== undefined) updateData.fullName = sanitizeString(fullName).slice(0, 120);
+    if (phone !== undefined) updateData.phone = sanitizePhone(phone).slice(0, 20);
+    if (mailingAddress !== undefined) updateData.mailingAddress = sanitizeString(mailingAddress).slice(0, 240);
+    if (kinName !== undefined) updateData.kinName = sanitizeString(kinName).slice(0, 120);
+    if (kinPhone !== undefined) updateData.kinPhone = sanitizePhone(kinPhone).slice(0, 20);
+    if (kinRelation !== undefined) updateData.kinRelation = sanitizeString(kinRelation).slice(0, 60);
     
-    if (mfaEnabled !== undefined) {
+    if (typeof mfaEnabled === 'boolean') {
       updateData.mfaEnabled = mfaEnabled;
       if (mfaEnabled) {
-        // Generate mock secret if enabling
-        updateData.mfaSecret = 'MOCK_MFA_SECRET_KEY_' + Math.random().toString(36).substring(2, 10).toUpperCase();
+        updateData.mfaSecret = crypto.randomBytes(16).toString('hex').toUpperCase();
       } else {
         updateData.mfaSecret = null;
       }
     }
 
-    if (password && password.trim() !== '') {
-      if (password.length < 6) {
+    if (typeof password === 'string' && password.trim() !== '') {
+      const pwCheck = validatePasswordStrength(password);
+      if (!pwCheck.valid) {
         return NextResponse.json(
-          { error: 'Password must be at least 6 characters long.' },
+          { error: pwCheck.message || 'Password does not meet strength requirements.' },
           { status: 400 }
         );
       }

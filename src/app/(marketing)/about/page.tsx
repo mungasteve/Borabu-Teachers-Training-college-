@@ -3,6 +3,14 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Target, Eye, Award, ArrowRight, UserRound } from 'lucide-react';
 import { COLLEGE_INFO } from '@/lib/collegeInfo';
+import {
+  getSafeHref,
+  getSiteSection,
+  type CollegeProfileContent,
+  type LeadershipMember,
+} from '@/lib/siteContent';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'About the College',
@@ -10,90 +18,28 @@ export const metadata: Metadata = {
     'Learn about the history, vision, mission, pedagogical mandate, and administrative hierarchy of Borabu Teachers Training College (BTTC).',
 };
 
-const HIERARCHY_LEVELS = [
-  {
-    tier: 'Executive Governance',
-    roles: [
-      {
-        office: 'Board of Governors (BoG)',
-        nameStatus: 'Official Roster Updating',
-        unit: 'Institutional Policy, Oversight & Strategic Direction',
-        bio: 'Provides statutory governance oversight, approves college budgets and capital projects, and monitors academic and procurement compliance.',
-      },
-      {
-        office: 'Office of the Chief Principal',
-        nameStatus: 'Name & Portrait Pending Official Release',
-        unit: 'Secretary to the Board of Governors & Accounting Officer',
-        bio: 'Provides executive leadership, institutional accountability, procurement authorization, and primary liaison with the Ministry of Education and TSC.',
-      },
-    ],
-  },
-  {
-    tier: 'Senior Management',
-    roles: [
-      {
-        office: 'Deputy Principal (Academics)',
-        nameStatus: 'Name & Portrait Pending Official Release',
-        unit: 'Curriculum Implementation, Timetabling & KNEC Standards',
-        bio: 'Supervises academic departments, micro-teaching clinics, continuous assessment moderation, and DPTE/DECTE/DSTE examination delivery.',
-      },
-      {
-        office: 'Deputy Principal (Administration)',
-        nameStatus: 'Name & Portrait Pending Official Release',
-        unit: 'Operations, Human Resources & Campus Infrastructure',
-        bio: 'Oversees support staff, campus security, boarding facilities, maintenance works, and physical asset stewardship.',
-      },
-      {
-        office: 'College Registrar',
-        nameStatus: 'Name & Portrait Pending Official Release',
-        unit: 'Admissions, Student Records & Academic Clearance',
-        bio: 'Coordinates online and KUCCPS admissions, credential verification, student registration, admission letters, and trainee clearance.',
-      },
-      {
-        office: 'Finance Officer / Bursar',
-        nameStatus: 'Name & Portrait Pending Official Release',
-        unit: 'Accounts, Fee Receipting & Financial Reporting',
-        bio: 'Manages tuition and boarding collections through Equity Bank and M-Pesa Paybill, prepares fee statements, and oversees supplier payments.',
-      },
-    ],
-  },
-  {
-    tier: 'Academic, Welfare & Support Offices',
-    roles: [
-      {
-        office: 'Procurement & Supply Chain Officer',
-        nameStatus: 'Name & Portrait Pending Official Release',
-        unit: 'Tendering, Pre-qualification & PPADA Compliance',
-        bio: 'Publishes official tender advertisements, manages the Tender Box, coordinates evaluation committees, and maintains supplier registers.',
-      },
-      {
-        office: 'Dean of Teaching Practicum',
-        nameStatus: 'Name & Portrait Pending Official Release',
-        unit: 'School Attachment & Supervision Panels',
-        bio: 'Coordinates trainee teaching practice placements across partner schools, practicum assessment books, and field supervision.',
-      },
-      {
-        office: 'Dean of Trainee Welfare',
-        nameStatus: 'Name & Portrait Pending Official Release',
-        unit: 'Hostels, Student Council, Sports & Guidance',
-        bio: 'Oversees residential hostels, catering liaison, student council governance, KTTCA athletics, clubs, and trainee counseling.',
-      },
-      {
-        office: 'Heads of Academic Departments (HoDs)',
-        nameStatus: 'Full Directory Updating Upon Resumption',
-        unit: 'Education, Languages, Sciences, Mathematics, ICT & Creative Arts',
-        bio: 'Lead subject pedagogy, laboratory and curriculum resources, departmental clearance, and internal academic quality assurance.',
-      },
-    ],
-  },
-];
+export default async function AboutPage() {
+  const [profile, leadership] = await Promise.all([
+    getSiteSection<CollegeProfileContent>('college_profile'),
+    getSiteSection<LeadershipMember[]>('leadership_directory'),
+  ]);
 
-export default function AboutPage() {
+  // Group leadership by tier while preserving insertion order
+  const tierOrder: string[] = [];
+  const grouped = new Map<string, LeadershipMember[]>();
+  for (const member of leadership) {
+    if (!grouped.has(member.tier)) {
+      grouped.set(member.tier, []);
+      tierOrder.push(member.tier);
+    }
+    grouped.get(member.tier)!.push(member);
+  }
+
   return (
     <div className="container page-shell" style={{ maxWidth: '1180px' }}>
       <header className="section-header" style={{ marginBottom: '44px' }}>
         <span className="section-tag">Our History &amp; Mandate</span>
-        <h1 className="section-title">About Borabu Teachers Training College</h1>
+        <h1 className="section-title">About {profile.name}</h1>
         <p className="section-desc">
           A public teacher education institution preparing competent, ethical, and transformative
           educators equipped with Competency-Based Curriculum (CBC) mastery and classroom leadership.
@@ -115,21 +61,13 @@ export default function AboutPage() {
             College History &amp; Strategic Mandate
           </h2>
           <p style={{ color: 'var(--text-main)', fontSize: '15px', marginBottom: '14px' }}>
-            <strong>Borabu Teachers Training College (BTTC)</strong> is a public teacher education
-            institution situated in Borabu Constituency, Nyamira County, Kenya. Registered under the
-            Ministry of Education and aligned with the Teachers Service Commission (TSC) and the
-            Kenya Institute of Curriculum Development (KICD), the college prepares qualified
-            educators for primary and early childhood classrooms across Kenya.
+            {profile.historyParagraph1}
           </p>
           <p style={{ color: 'var(--text-main)', fontSize: '15px', marginBottom: '14px' }}>
-            BTTC implements Competency-Based Teacher Education (CBTE), offering the{' '}
-            <strong>Diploma in Primary Teacher Education (DPTE)</strong>,{' '}
-            <strong>Diploma in Early Childhood Teacher Education (DECTE)</strong>,{' '}
-            <strong>DTE</strong>, Upgrade Diploma pathways for practicing P1 and ECDE teachers, and
-            Special Needs Education programmes.
+            {profile.historyParagraph2}
           </p>
           <p style={{ color: 'var(--text-main)', fontSize: '15px' }}>
-            Official Postal Address: <strong>{COLLEGE_INFO.postalAddress}</strong>.
+            Official Postal Address: <strong>{profile.postalAddress}</strong>.
           </p>
         </div>
 
@@ -172,8 +110,7 @@ export default function AboutPage() {
             Our Mission
           </h3>
           <p style={{ color: 'var(--text-light)', fontSize: '14.5px', lineHeight: 1.6, margin: 0 }}>
-            To prepare competent, ethical, and resourceful teachers through practical pedagogical
-            training, supervised school mentorship, educational inquiry, and community service.
+            {profile.mission}
           </p>
         </div>
 
@@ -185,8 +122,7 @@ export default function AboutPage() {
             Our Vision
           </h3>
           <p style={{ color: 'var(--text-light)', fontSize: '14.5px', lineHeight: 1.6, margin: 0 }}>
-            To be a premier national center of excellence in Teacher Education, Competency-Based
-            Pedagogy, and Educational Leadership.
+            {profile.vision}
           </p>
         </div>
 
@@ -207,10 +143,10 @@ export default function AboutPage() {
               marginBottom: '8px',
             }}
           >
-            &ldquo;Pedagogy, Integrity, and Excellence in Educational Leadership.&rdquo;
+            &ldquo;{profile.motto}&rdquo;
           </p>
           <p style={{ color: 'var(--text-light)', fontSize: '13.5px', margin: 0 }}>
-            Nurturing head, heart, and hands to serve generations of Kenyan learners.
+            {profile.mottoSubtext}
           </p>
         </div>
       </section>
@@ -223,15 +159,14 @@ export default function AboutPage() {
             College Administration Structure
           </h2>
           <p style={{ color: 'var(--text-light)', fontSize: '15px', maxWidth: '72ch' }}>
-            Official full names and portraits for the Chief Principal, Deputy Principals, and
-            administrative officers will be published directly into this hierarchy once submitted
-            by the college administration upon resumption of term.
+            Meet the governance and administrative offices supporting teaching, trainee welfare,
+            procurement, and institutional management at {profile.shortName}.
           </p>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
-          {HIERARCHY_LEVELS.map((group) => (
-            <div key={group.tier}>
+          {tierOrder.map((tier) => (
+            <div key={tier}>
               <h3
                 style={{
                   fontSize: '16px',
@@ -243,40 +178,63 @@ export default function AboutPage() {
                   fontWeight: 700,
                 }}
               >
-                {group.tier}
+                {tier}
               </h3>
               <div
                 className="card-grid"
                 style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}
               >
-                {group.roles.map((role) => (
-                  <div key={role.office} className="card hierarchy-card">
-                    <div className="hierarchy-card-head">
-                      <div className="hierarchy-avatar" aria-hidden="true">
-                        <UserRound size={24} />
+                {grouped.get(tier)!.map((role) => {
+                  const safePhoto = role.photoUrl ? getSafeHref(role.photoUrl, '') : '';
+                  return (
+                    <div key={role.id} className="card hierarchy-card">
+                      <div className="hierarchy-card-head">
+                        <div
+                          className="hierarchy-avatar"
+                          aria-hidden={!safePhoto}
+                          style={{ overflow: 'hidden', padding: 0 }}
+                        >
+                          {safePhoto ? (
+                            <img
+                              src={safePhoto}
+                              alt={role.personName || role.office}
+                              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                            />
+                          ) : (
+                            <UserRound size={24} />
+                          )}
+                        </div>
+                        <div>
+                          <h4 style={{ fontSize: '17px', margin: 0, color: 'var(--primary-navy)' }}>
+                            {role.office}
+                          </h4>
+                          {role.personName ? (
+                            <p style={{ margin: '2px 0 0', fontSize: '14px', fontWeight: 700, color: 'var(--text-dark)' }}>
+                              {role.personName}
+                            </p>
+                          ) : (
+                            <p className="hierarchy-pending-note">
+                              {role.statusNote || 'Name & Portrait Pending Official Release'}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                      <div>
-                        <h4 style={{ fontSize: '17px', margin: 0, color: 'var(--primary-navy)' }}>
-                          {role.office}
-                        </h4>
-                        <p className="hierarchy-pending-note">{role.nameStatus}</p>
-                      </div>
+                      <p
+                        style={{
+                          fontSize: '12.5px',
+                          fontWeight: 600,
+                          color: 'var(--primary-blue)',
+                          marginBottom: '8px',
+                        }}
+                      >
+                        {role.unit}
+                      </p>
+                      <p style={{ fontSize: '13.5px', color: 'var(--text-main)', lineHeight: 1.55, margin: 0 }}>
+                        {role.bio}
+                      </p>
                     </div>
-                    <p
-                      style={{
-                        fontSize: '12.5px',
-                        fontWeight: 600,
-                        color: 'var(--primary-blue)',
-                        marginBottom: '8px',
-                      }}
-                    >
-                      {role.unit}
-                    </p>
-                    <p style={{ fontSize: '13.5px', color: 'var(--text-main)', lineHeight: 1.55, margin: 0 }}>
-                      {role.bio}
-                    </p>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           ))}
@@ -295,7 +253,7 @@ export default function AboutPage() {
         }}
       >
         <h2 style={{ fontSize: '28px', marginBottom: '12px', color: '#ffffff' }}>
-          Work or Study With Borabu TTC
+          Work or Study With {profile.shortName}
         </h2>
         <p
           style={{

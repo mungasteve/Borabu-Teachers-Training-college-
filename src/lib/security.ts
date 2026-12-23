@@ -230,31 +230,50 @@ export function validateCsrfRequest(req: Request | NextRequest): { valid: boolea
     return { valid: true };
   }
 
-  // Extract Host & X-Forwarded-Host
-  const forwardedHost = req.headers.get('x-forwarded-host');
-  const rawHost = req.headers.get('host');
-  const hostList = [forwardedHost, rawHost].filter(Boolean).map((h) => h!.replace(/:(80|443)$/, '').toLowerCase());
+  // Extract Host & X-Forwarded-Host safely (first comma-separated entry)
+  const normalizeHost = (value: string | null) =>
+    value
+      ? value
+          .split(',')[0]
+          .trim()
+          .replace(/:(80|443)$/, '')
+          .toLowerCase()
+      : '';
+
+  const hostList = [
+    normalizeHost(req.headers.get('x-forwarded-host')),
+    normalizeHost(req.headers.get('host')),
+  ].filter(Boolean);
+
+  const isLocalDevHost = (host: string) =>
+    process.env.NODE_ENV !== 'production' &&
+    (host === 'localhost' ||
+      host.startsWith('localhost:') ||
+      host === '127.0.0.1' ||
+      host.startsWith('127.0.0.1:'));
+
+  const isAllowedHeaderUrl = (rawValue: string): { ok: boolean; host?: string } => {
+    const parsed = new URL(rawValue);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return { ok: false, host: parsed.host };
+    }
+    const candidateHost = parsed.host.replace(/:(80|443)$/, '').toLowerCase();
+    const exactMatch = hostList.includes(candidateHost);
+    if (exactMatch || isLocalDevHost(candidateHost)) {
+      return { ok: true, host: candidateHost };
+    }
+    return { ok: false, host: candidateHost };
+  };
 
   // Extract Origin
   const origin = req.headers.get('origin');
   if (origin) {
     try {
-      const originUrl = new URL(origin);
-      const originHost = originUrl.host.replace(/:(80|443)$/, '').toLowerCase();
-
-      // Check if origin matches any host or recognized development / preview domain
-      const isHostMatch = hostList.some((h) => h === originHost || originHost.includes(h) || h.includes(originHost));
-      const isTrustedDomain =
-        originHost.endsWith('.run.app') ||
-        originHost.includes('localhost') ||
-        originHost.includes('127.0.0.1') ||
-        originHost.endsWith('.google.com') ||
-        originHost.endsWith('.ai.studio');
-
-      if (isHostMatch || isTrustedDomain) {
+      const check = isAllowedHeaderUrl(origin);
+      if (check.ok) {
         return { valid: true };
       }
-      return { valid: false, reason: `Origin '${originHost}' is not recognized.` };
+      return { valid: false, reason: `Origin '${check.host || 'unknown'}' is not recognized.` };
     } catch {
       return { valid: false, reason: 'Malformed Origin header provided.' };
     }
@@ -264,21 +283,11 @@ export function validateCsrfRequest(req: Request | NextRequest): { valid: boolea
   const referer = req.headers.get('referer');
   if (referer) {
     try {
-      const refererUrl = new URL(referer);
-      const refererHost = refererUrl.host.replace(/:(80|443)$/, '').toLowerCase();
-
-      const isHostMatch = hostList.some((h) => h === refererHost || refererHost.includes(h) || h.includes(refererHost));
-      const isTrustedDomain =
-        refererHost.endsWith('.run.app') ||
-        refererHost.includes('localhost') ||
-        refererHost.includes('127.0.0.1') ||
-        refererHost.endsWith('.google.com') ||
-        refererHost.endsWith('.ai.studio');
-
-      if (isHostMatch || isTrustedDomain) {
+      const check = isAllowedHeaderUrl(referer);
+      if (check.ok) {
         return { valid: true };
       }
-      return { valid: false, reason: `Referer '${refererHost}' is not recognized.` };
+      return { valid: false, reason: `Referer '${check.host || 'unknown'}' is not recognized.` };
     } catch {
       return { valid: false, reason: 'Malformed Referer header provided.' };
     }

@@ -1,13 +1,30 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { MapPin, Mail, Phone, Clock, ExternalLink } from 'lucide-react';
+import {
+  DEFAULT_COLLEGE_PROFILE,
+  getSafeHref,
+  type CollegeProfileContent,
+} from '@/lib/siteContentTypes';
 
 export default function ContactPage() {
+  const [profile, setProfile] = useState<CollegeProfileContent>(DEFAULT_COLLEGE_PROFILE);
   const [formData, setFormData] = useState({ name: '', email: '', subject: '', message: '' });
   const [success, setSuccess] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/site-content?section=college_profile', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json?.data) setProfile(json.data);
+      })
+      .catch(() => {
+        // Keep verified defaults
+      });
+  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,7 +41,7 @@ export default function ContactPage() {
     <div className="container" style={{ padding: '64px 24px 84px', maxWidth: '1080px' }}>
       <header className="section-header">
         <span className="section-tag">Admissions Desk</span>
-        <h1 className="section-title">Contact Borabu TTC</h1>
+        <h1 className="section-title">Contact {profile.shortName}</h1>
         <p className="section-desc">
           Have questions regarding entry requirements, application review timelines, or term fees?
           Reach our Registry and Admissions Office directly.
@@ -49,8 +66,8 @@ export default function ContactPage() {
           {success && (
             <div className="alert alert-success">
               <div>
-                <strong>Inquiry Received.</strong> Thank you for contacting Borabu TTC. An admissions
-                officer will respond via email shortly.
+                <strong>Inquiry Received.</strong> Thank you for contacting {profile.shortName}. An
+                admissions officer will respond via email shortly.
               </div>
             </div>
           )}
@@ -142,9 +159,7 @@ export default function ContactPage() {
                 <MapPin size={18} style={{ color: 'var(--primary-blue)', flexShrink: 0, marginTop: '2px' }} />
                 <div>
                   <strong style={{ display: 'block', color: 'var(--text-dark)' }}>Physical Location</strong>
-                  <span style={{ color: 'var(--text-light)' }}>
-                    Borabu Constituency, Nyamira County, Kenya (off Kisii–Kericho Highway)
-                  </span>
+                  <span style={{ color: 'var(--text-light)' }}>{profile.physicalLocation}</span>
                 </div>
               </li>
               <li style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
@@ -152,7 +167,7 @@ export default function ContactPage() {
                 <div>
                   <strong style={{ display: 'block', color: 'var(--text-dark)' }}>Postal &amp; Official Email</strong>
                   <span style={{ color: 'var(--text-light)' }}>
-                    P.O. Box 110 - 40502, Nyansiongo &bull; info@borabuttc.ac.ke
+                    {profile.postalAddress} &bull; {profile.email}
                   </span>
                 </div>
               </li>
@@ -161,7 +176,7 @@ export default function ContactPage() {
                 <div>
                   <strong style={{ display: 'block', color: 'var(--text-dark)' }}>Admissions Hotlines</strong>
                   <span style={{ color: 'var(--text-light)' }}>
-                    0746 211 764 &nbsp;|&nbsp; 0727 433 205 &nbsp;|&nbsp; 0725 533 426
+                    {profile.phones.join('  |  ')}
                   </span>
                 </div>
               </li>
@@ -169,9 +184,7 @@ export default function ContactPage() {
                 <Clock size={18} style={{ color: 'var(--primary-blue)', flexShrink: 0, marginTop: '2px' }} />
                 <div>
                   <strong style={{ display: 'block', color: 'var(--text-dark)' }}>Office Hours</strong>
-                  <span style={{ color: 'var(--text-light)' }}>
-                    Monday – Friday: 8:00 AM – 5:00 PM (EAT)
-                  </span>
+                  <span style={{ color: 'var(--text-light)' }}>{profile.officeHours}</span>
                 </div>
               </li>
             </ul>
@@ -201,10 +214,10 @@ export default function ContactPage() {
                 Visiting the Campus
               </h3>
               <p style={{ color: 'rgba(255, 255, 255, 0.78)', fontSize: '13.5px', lineHeight: 1.55, marginBottom: '14px' }}>
-                Situated in Borabu, Nyamira County (P.O. Box 110 - 40502, Nyansiongo).
+                Situated in {profile.county} ({profile.postalAddress}).
               </p>
               <a
-                href="https://maps.google.com/?q=Borabu+Teachers+Training+College+Nyamira"
+                href={getSafeHref(profile.mapsUrl, DEFAULT_COLLEGE_PROFILE.mapsUrl)}
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{

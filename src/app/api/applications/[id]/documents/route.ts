@@ -71,36 +71,70 @@ export async function POST(
       );
     }
 
-    // Extension verification
+    // Extension verification & fixed safe MIME mapping
     const fileExtension = path.extname(file.name).toLowerCase();
-    const allowedExtensions = ['.pdf', '.jpg', '.jpeg', '.png'];
-    if (!allowedExtensions.includes(fileExtension)) {
+    const mimeByExtension: Record<string, string> = {
+      '.pdf': 'application/pdf',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.png': 'image/png',
+    };
+    const safeMimeType = mimeByExtension[fileExtension];
+    if (!safeMimeType) {
       return NextResponse.json(
         { error: 'Invalid file type. Only PDF, JPG, JPEG, and PNG are allowed.' },
         { status: 400 }
       );
     }
 
-    // Read file buffer
+    // Read file buffer and verify file signature (magic bytes)
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
+    const isPdf = buffer.length >= 4 && buffer[0] === 0x25 && buffer[1] === 0x50 && buffer[2] === 0x44 && buffer[3] === 0x46;
+    const isJpeg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    const isPng =
+      buffer.length >= 8 &&
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47 &&
+      buffer[4] === 0x0d &&
+      buffer[5] === 0x0a &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0x0a;
+
+    const validSignature =
+      (fileExtension === '.pdf' && isPdf) ||
+      ((fileExtension === '.jpg' || fileExtension === '.jpeg') && isJpeg) ||
+      (fileExtension === '.png' && isPng);
+
+    if (!validSignature) {
+      return NextResponse.json(
+        { error: 'Uploaded file content does not match the declared file format.' },
+        { status: 400 }
+      );
+    }
+
+    const safeId = id.replace(/[^a-zA-Z0-9_-]/g, '');
+    const safeOriginalName = path.basename(file.name).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
+    const uploadsDir = path.resolve(process.cwd(), 'public', 'uploads');
 
     let fileUrl: string;
     try {
-      // Ensure uploads directory exists if writable
-      const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
       if (!fs.existsSync(uploadsDir)) {
         fs.mkdirSync(uploadsDir, { recursive: true });
       }
 
-      const uniqueFileName = `${id}_${type}_${Date.now()}${fileExtension}`;
-      const filePath = path.join(uploadsDir, uniqueFileName);
+      const uniqueFileName = `${safeId}_${type}_${Date.now()}${fileExtension}`;
+      const filePath = path.resolve(uploadsDir, uniqueFileName);
+      if (!filePath.startsWith(uploadsDir + path.sep)) {
+        return NextResponse.json({ error: 'Invalid upload destination path.' }, { status: 400 });
+      }
       fs.writeFileSync(filePath, buffer);
       fileUrl = `/uploads/${uniqueFileName}`;
-    } catch (fsErr) {
+    } catch {
       // Fallback for read-only serverless platforms (e.g. Vercel Lambda)
-      const mimeType = file.type || 'application/octet-stream';
-      fileUrl = `data:${mimeType};base64,${buffer.toString('base64')}`;
+      fileUrl = `data:${safeMimeType};base64,${buffer.toString('base64')}`;
     }
 
     // Upsert document record (replace existing of same type if any)
@@ -110,20 +144,22 @@ export async function POST(
 
     let document;
     if (existingDoc) {
-      // Delete old file
-      try {
-        const oldPath = path.join(process.cwd(), 'public', existingDoc.fileUrl);
-        if (fs.existsSync(oldPath)) {
-          fs.unlinkSync(oldPath);
+      // Delete old file strictly inside public/uploads
+      if (existingDoc.fileUrl.startsWith('/uploads/')) {
+        try {
+          const oldPath = path.resolve(process.cwd(), 'public', existingDoc.fileUrl.replace(/^\/+/, ''));
+          if (oldPath.startsWith(uploadsDir + path.sep) && fs.existsSync(oldPath)) {
+            fs.unlinkSync(oldPath);
+          }
+        } catch (err) {
+          console.warn('Failed to delete old file:', err);
         }
-      } catch (err) {
-        console.warn('Failed to delete old file:', err);
       }
 
       document = await prisma.document.update({
         where: { id: existingDoc.id },
         data: {
-          fileName: file.name,
+          fileName: safeOriginalName,
           fileUrl: fileUrl,
           verified: false,
           uploadedAt: new Date(),

@@ -8,6 +8,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
+import { sanitizeIndexNo, sanitizeObject, sanitizeString } from '@/lib/security';
 
 // GET: Fetch detailed application
 export async function GET(
@@ -114,15 +115,41 @@ export async function PATCH(
     }
 
     const body = await req.json();
-    const { personalDetails, kcseIndexNo, kcseYear, kcseMeanGrade, subjectGrades, secondaryProgrammeId } = body;
+    const { personalDetails, kcseIndexNo, kcseYear, kcseMeanGrade, subjectGrades, secondaryProgrammeId } = body ?? {};
 
-    const updateData: any = {};
-    if (personalDetails) updateData.personalDetails = JSON.stringify(personalDetails);
-    if (kcseIndexNo !== undefined) updateData.kcseIndexNo = kcseIndexNo;
-    if (kcseYear !== undefined) updateData.kcseYear = Number(kcseYear);
-    if (kcseMeanGrade !== undefined) updateData.kcseMeanGrade = kcseMeanGrade;
-    if (subjectGrades) updateData.subjectGrades = JSON.stringify(subjectGrades);
-    if (secondaryProgrammeId !== undefined) updateData.secondaryProgrammeId = secondaryProgrammeId;
+    const updateData: Record<string, unknown> = {};
+    if (personalDetails && typeof personalDetails === 'object' && !Array.isArray(personalDetails)) {
+      const cleaned = sanitizeObject(personalDetails);
+      if (JSON.stringify(cleaned).length <= 8000) {
+        updateData.personalDetails = JSON.stringify(cleaned);
+      }
+    }
+    if (kcseIndexNo !== undefined) updateData.kcseIndexNo = sanitizeIndexNo(kcseIndexNo);
+    if (kcseYear !== undefined) {
+      const yearNum = Number(kcseYear);
+      if (Number.isInteger(yearNum) && yearNum >= 1989 && yearNum <= new Date().getFullYear() + 1) {
+        updateData.kcseYear = yearNum;
+      }
+    }
+    if (kcseMeanGrade !== undefined) {
+      updateData.kcseMeanGrade = sanitizeString(kcseMeanGrade).slice(0, 10);
+    }
+    if (subjectGrades && typeof subjectGrades === 'object' && !Array.isArray(subjectGrades)) {
+      const cleanedGrades = sanitizeObject(subjectGrades);
+      if (JSON.stringify(cleanedGrades).length <= 4000) {
+        updateData.subjectGrades = JSON.stringify(cleanedGrades);
+      }
+    }
+    if (secondaryProgrammeId !== undefined) {
+      if (secondaryProgrammeId === null || secondaryProgrammeId === '') {
+        updateData.secondaryProgrammeId = null;
+      } else if (typeof secondaryProgrammeId === 'string') {
+        const exists = await prisma.programme.findUnique({ where: { id: secondaryProgrammeId }, select: { id: true } });
+        if (exists) {
+          updateData.secondaryProgrammeId = exists.id;
+        }
+      }
+    }
 
     const updated = await prisma.application.update({
       where: { id },
