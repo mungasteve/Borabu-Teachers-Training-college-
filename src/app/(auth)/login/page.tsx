@@ -3,6 +3,7 @@
 import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { validateEmail } from '@/lib/validation';
 
 function getHomeForRole(role?: string) {
   return role && role !== 'applicant' ? '/admin' : '/dashboard';
@@ -13,6 +14,7 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [statusLabel, setStatusLabel] = useState('Signing in...');
   const searchParams = useSearchParams();
 
   useEffect(() => {
@@ -34,10 +36,21 @@ function LoginForm() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) return;
+    setError('');
+
+    const emailCheck = validateEmail(email);
+    if (!emailCheck.valid) {
+      setError(emailCheck.error || 'Please enter a valid email address.');
+      return;
+    }
+
+    if (!password) {
+      setError('Please enter your password.');
+      return;
+    }
 
     setLoading(true);
-    setError('');
+    setStatusLabel('Signing in...');
 
     try {
       const res = await fetch('/api/auth/login', {
@@ -45,13 +58,18 @@ function LoginForm() {
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
         cache: 'no-store',
-        body: JSON.stringify({ email: email.trim(), password }),
+        body: JSON.stringify({ email: emailCheck.value, password }),
       });
 
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setError(data.error || 'Login failed. Please check credentials.');
+        setError(
+          res.status === 401
+            ? data.error ||
+                'Invalid email or password. If you do not have an account yet, click Register / Apply Now below.'
+            : data.error || 'Login failed. Please check credentials.'
+        );
         setLoading(false);
         return;
       }
@@ -69,6 +87,7 @@ function LoginForm() {
         return;
       }
 
+      setStatusLabel('Opening your account...');
       // Broadcast auth change and perform full navigation so the fresh HttpOnly cookie
       // is guaranteed to reach server-rendered /dashboard or /admin layouts.
       window.dispatchEvent(new Event('bttc-auth-change'));
@@ -142,14 +161,14 @@ function LoginForm() {
           </div>
 
           <button type="submit" disabled={loading} className="btn btn-primary" style={{ width: '100%', marginTop: '10px' }}>
-            {loading ? 'Logging in...' : 'Sign In'}
+            {loading ? statusLabel : 'Sign In'}
           </button>
         </form>
 
         <div style={{ marginTop: '24px', textAlign: 'center', fontSize: '14px', color: 'var(--text-light)' }}>
           Don&apos;t have an account?{' '}
           <Link href="/register" prefetch={false} className="form-link">
-            Apply Now
+            Register / Apply Now
           </Link>
         </div>
       </div>

@@ -228,10 +228,10 @@ export default function HomePage() {
                 <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--accent-gold-text)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                   04. Academic Research
                 </span>
-                <h3 style={{ fontSize: '21px' }}>Modern Library &amp; Curriculum Resource Center</h3>
+                <h3 style={{ fontSize: '21px' }}>College Library &amp; Curriculum Resource Center</h3>
                 <p style={{ color: 'var(--text-light)', fontSize: '14.5px', lineHeight: 1.6 }}>
-                  Extensive KICD curriculum designs, educational psychology volumes, and quiet research
-                  spaces overlooking the green Nyamira highlands.
+                  KICD curriculum designs, educational psychology volumes, and quiet study tables
+                  for DPTE, DECTE, and Upgrade Diploma trainees.
                 </p>
               </div>
             </article>

@@ -14,7 +14,7 @@ const rateLimitStore = new Map<string, RateLimitRecord>();
 
 // Clean up stale IP records periodically to prevent memory leaks
 if (typeof setInterval !== 'undefined') {
-  setInterval(() => {
+  const cleanupTimer = setInterval(() => {
     const now = Date.now();
     for (const [key, record] of rateLimitStore.entries()) {
       if (record.resetAt <= now) {
@@ -22,6 +22,9 @@ if (typeof setInterval !== 'undefined') {
       }
     }
   }, 3 * 60 * 1000);
+  if (typeof cleanupTimer === 'object' && cleanupTimer !== null && 'unref' in cleanupTimer) {
+    (cleanupTimer as { unref: () => void }).unref();
+  }
 }
 
 export interface RateLimitTier {
@@ -31,12 +34,37 @@ export interface RateLimitTier {
 }
 
 export const RATE_LIMIT_TIERS = {
-  AUTH: { limit: 15, windowMs: 15 * 60 * 1000, keyPrefix: 'rl:auth' }, // 15 reqs per 15 mins
+  AUTH: { limit: 60, windowMs: 15 * 60 * 1000, keyPrefix: 'rl:auth' }, // 60 reqs per 15 mins per IP (NAT/campus-safe)
   PAYMENT: { limit: 20, windowMs: 60 * 1000, keyPrefix: 'rl:pay' }, // 20 reqs per minute
   SUBMIT: { limit: 25, windowMs: 60 * 1000, keyPrefix: 'rl:sub' }, // 25 reqs per minute
   VERIFY: { limit: 40, windowMs: 60 * 1000, keyPrefix: 'rl:ver' }, // 40 reqs per minute
   GENERAL: { limit: 150, windowMs: 60 * 1000, keyPrefix: 'rl:gen' }, // 150 reqs per minute
 };
+
+function getClientIp(req: Request | NextRequest): string {
+  const forwardedFor = req.headers.get('x-forwarded-for');
+  const realIp = req.headers.get('x-real-ip');
+  return forwardedFor ? forwardedFor.split(',')[0].trim() : realIp || '127.0.0.1';
+}
+
+function buildRateLimitResponse(limit: number, record: RateLimitRecord): NextResponse {
+  const resetInSec = Math.max(1, Math.ceil((record.resetAt - Date.now()) / 1000));
+  return NextResponse.json(
+    {
+      error: `Too many attempts. Please wait ${resetInSec} seconds and try again.`,
+      retryAfter: resetInSec,
+    },
+    {
+      status: 429,
+      headers: {
+        'Retry-After': resetInSec.toString(),
+        'X-RateLimit-Limit': limit.toString(),
+        'X-RateLimit-Remaining': '0',
+        'X-RateLimit-Reset': Math.ceil(record.resetAt / 1000).toString(),
+      },
+    }
+  );
+}
 
 export function checkRateLimit(
   req: Request | NextRequest,
@@ -44,18 +72,14 @@ export function checkRateLimit(
     limit?: number;
     windowMs?: number;
     keyPrefix?: string;
+    keySuffix?: string;
   } = {}
 ): { allowed: boolean; remaining: number; resetInSec: number; limit: number; errorResponse?: NextResponse } {
   const limit = options.limit || RATE_LIMIT_TIERS.GENERAL.limit;
   const windowMs = options.windowMs || RATE_LIMIT_TIERS.GENERAL.windowMs;
   const prefix = options.keyPrefix || RATE_LIMIT_TIERS.GENERAL.keyPrefix;
-
-  // Extract client IP safely
-  const forwardedFor = req.headers.get('x-forwarded-for');
-  const realIp = req.headers.get('x-real-ip');
-  const ip = forwardedFor ? forwardedFor.split(',')[0].trim() : realIp || '127.0.0.1';
-
-  const key = `${prefix}:${ip}`;
+  const ip = getClientIp(req);
+  const key = options.keySuffix ? `${prefix}:${ip}:${options.keySuffix}` : `${prefix}:${ip}`;
   const now = Date.now();
   const record = rateLimitStore.get(key);
 
@@ -79,21 +103,7 @@ export function checkRateLimit(
       remaining: 0,
       resetInSec,
       limit,
-      errorResponse: NextResponse.json(
-        {
-          error: 'Too many requests. Please slow down and try again later.',
-          retryAfter: resetInSec,
-        },
-        {
-          status: 429,
-          headers: {
-            'Retry-After': resetInSec.toString(),
-            'X-RateLimit-Limit': limit.toString(),
-            'X-RateLimit-Remaining': '0',
-            'X-RateLimit-Reset': Math.ceil(record.resetAt / 1000).toString(),
-          },
-        }
-      ),
+      errorResponse: buildRateLimitResponse(limit, record),
     };
   }
 
@@ -104,6 +114,31 @@ export function checkRateLimit(
     resetInSec: Math.ceil((record.resetAt - now) / 1000),
     limit,
   };
+}
+
+export function isRateLimited(
+  req: Request | NextRequest,
+  options: { limit: number; keyPrefix: string; keySuffix?: string }
+): { blocked: boolean; errorResponse?: NextResponse } {
+  const ip = getClientIp(req);
+  const key = options.keySuffix ? `${options.keyPrefix}:${ip}:${options.keySuffix}` : `${options.keyPrefix}:${ip}`;
+  const record = rateLimitStore.get(key);
+  if (!record || record.resetAt <= Date.now()) {
+    return { blocked: false };
+  }
+  if (record.count >= options.limit) {
+    return { blocked: true, errorResponse: buildRateLimitResponse(options.limit, record) };
+  }
+  return { blocked: false };
+}
+
+export function clearRateLimit(
+  req: Request | NextRequest,
+  options: { keyPrefix: string; keySuffix?: string }
+): void {
+  const ip = getClientIp(req);
+  const key = options.keySuffix ? `${options.keyPrefix}:${ip}:${options.keySuffix}` : `${options.keyPrefix}:${ip}`;
+  rateLimitStore.delete(key);
 }
 
 /**

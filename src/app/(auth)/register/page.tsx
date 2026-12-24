@@ -12,6 +12,7 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [statusLabel, setStatusLabel] = useState('Creating account...');
 
   useEffect(() => {
     let active = true;
@@ -84,7 +85,11 @@ export default function RegisterPage() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setError(data.error || 'Registration failed. Please check your inputs.');
+        setError(
+          res.status === 409
+            ? 'An account with this email already exists. Please sign in instead.'
+            : data.error || 'Registration failed. Please check your inputs.'
+        );
         setLoading(false);
         return;
       }
@@ -102,6 +107,7 @@ export default function RegisterPage() {
         return;
       }
 
+      setStatusLabel('Opening your account...');
       // Broadcast auth change and perform full navigation so the fresh HttpOnly cookie
       // is guaranteed to reach server-rendered /dashboard layout.
       window.dispatchEvent(new Event('bttc-auth-change'));
@@ -198,7 +204,7 @@ export default function RegisterPage() {
           </div>
 
           <button type="submit" disabled={loading} className="btn btn-primary" style={{ width: '100%', marginTop: '10px' }}>
-            {loading ? 'Creating account...' : 'Register & Start Application'}
+            {loading ? statusLabel : 'Register & Start Application'}
           </button>
         </form>
 

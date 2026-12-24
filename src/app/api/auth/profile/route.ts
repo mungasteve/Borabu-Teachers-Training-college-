@@ -55,7 +55,10 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
     }
 
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid profile update payload.' }, { status: 400 });
+    }
     const {
       fullName,
       phone,
@@ -140,15 +143,19 @@ export async function PATCH(req: Request) {
       },
     });
 
-    // Create Audit Log
-    await prisma.auditLog.create({
-      data: {
-        actorId: sessionUser.id,
-        action: 'update_profile',
-        entity: 'User',
-        entityId: sessionUser.id,
-      },
-    });
+    // Create Audit Log (non-fatal)
+    try {
+      await prisma.auditLog.create({
+        data: {
+          actorId: sessionUser.id,
+          action: 'update_profile',
+          entity: 'User',
+          entityId: sessionUser.id,
+        },
+      });
+    } catch (auditErr) {
+      console.warn('Profile audit log warning:', auditErr);
+    }
 
     return NextResponse.json({
       message: 'Profile settings updated successfully.',
