@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/db';
+import { formatSqlParams, prisma } from '@/lib/db';
 import crypto from 'crypto';
 import type { TenderRecord } from '@/lib/tenderTypes';
 
@@ -63,14 +63,14 @@ export async function listTenders(filters?: {
   const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
   const sql = `SELECT * FROM "Tender" ${whereSql} ORDER BY CASE "status" WHEN 'open' THEN 0 WHEN 'awarded' THEN 1 WHEN 'closed' THEN 2 ELSE 3 END, "createdAt" DESC`;
 
-  const rows = (await prisma.$queryRawUnsafe(sql, ...params)) as TenderRecord[];
+  const rows = (await prisma.$queryRawUnsafe(formatSqlParams(sql), ...params)) as TenderRecord[];
   return rows;
 }
 
 export async function getTenderById(id: string): Promise<TenderRecord | null> {
   await ensureTendersTable();
   const rows = (await prisma.$queryRawUnsafe(
-    `SELECT * FROM "Tender" WHERE "id" = ? LIMIT 1`,
+    formatSqlParams(`SELECT * FROM "Tender" WHERE "id" = ? LIMIT 1`),
     id
   )) as TenderRecord[];
   return rows[0] || null;
@@ -84,12 +84,12 @@ export async function createTender(
   const now = new Date().toISOString();
 
   await prisma.$executeRawUnsafe(
-    `INSERT INTO "Tender" (
+    formatSqlParams(`INSERT INTO "Tender" (
       "id", "referenceNo", "title", "category", "status", "summary", "requirements",
       "eligibility", "tenderFee", "closingDate", "openingVenue", "submissionInstructions",
       "documentUrl", "contactPerson", "contactEmail", "contactPhone", "createdById",
       "createdAt", "updatedAt"
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
     id,
     data.referenceNo,
     data.title,
@@ -142,12 +142,12 @@ export async function updateTender(
   const now = new Date().toISOString();
 
   await prisma.$executeRawUnsafe(
-    `UPDATE "Tender" SET
+    formatSqlParams(`UPDATE "Tender" SET
       "referenceNo" = ?, "title" = ?, "category" = ?, "status" = ?, "summary" = ?,
       "requirements" = ?, "eligibility" = ?, "tenderFee" = ?, "closingDate" = ?,
       "openingVenue" = ?, "submissionInstructions" = ?, "documentUrl" = ?,
       "contactPerson" = ?, "contactEmail" = ?, "contactPhone" = ?, "updatedAt" = ?
-     WHERE "id" = ?`,
+     WHERE "id" = ?`),
     merged.referenceNo,
     merged.title,
     merged.category,
@@ -174,7 +174,7 @@ export async function deleteTender(id: string): Promise<boolean> {
   await ensureTendersTable();
   const existing = await getTenderById(id);
   if (!existing) return false;
-  await prisma.$executeRawUnsafe(`DELETE FROM "Tender" WHERE "id" = ?`, id);
+  await prisma.$executeRawUnsafe(formatSqlParams(`DELETE FROM "Tender" WHERE "id" = ?`), id);
   return true;
 }
 

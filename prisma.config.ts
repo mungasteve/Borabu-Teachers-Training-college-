@@ -1,12 +1,21 @@
 import 'dotenv/config'
-import { defineConfig, env } from 'prisma/config'
+import { defineConfig } from 'prisma/config'
+
+const cliDatabaseUrl =
+  process.env.DIRECT_URL?.trim() ||
+  process.env.DATABASE_URL_UNPOOLED?.trim() ||
+  process.env.DATABASE_URL?.trim() ||
+  'file:./prisma/dev.db'
+
+const isPostgres =
+  cliDatabaseUrl.startsWith('postgres://') || cliDatabaseUrl.startsWith('postgresql://')
 
 export default defineConfig({
-  schema: 'prisma/schema.prisma',
+  schema: isPostgres ? 'prisma/schema.postgresql.prisma' : 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
   },
   datasource: {
-    url: process.env.DATABASE_URL || 'file:./prisma/dev.db',
+    url: cliDatabaseUrl,
   },
 })

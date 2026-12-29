@@ -1,0 +1,214 @@
+// PostgreSQL Prisma schema used automatically when DATABASE_URL starts with postgres:// or postgresql://
+// See prisma.config.ts and src/lib/db.ts
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id             String            @id @default(uuid())
+  fullName       String
+  email          String            @unique
+  phone          String
+  passwordHash   String
+  role           String            // "applicant", "admissions_officer", "admin", "super_admin"
+  isVerified     Boolean           @default(false)
+  mailingAddress String?
+  kinName        String?
+  kinPhone       String?
+  kinRelation    String?
+  mfaEnabled     Boolean           @default(false)
+  mfaSecret      String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  applications   Application[]
+  reviews        Application[]     @relation("ReviewedApplications")
+  letters        AdmissionLetter[] @relation("IssuedLetters")
+  notifications  Notification[]
+  logs           AuditLog[]
+  tickets        Ticket[]          @relation("UserTickets")
+  messages       TicketMessage[]   @relation("SenderMessages")
+}
+
+model Programme {
+  id                  String        @id @default(uuid())
+  name                String
+  code                String        @unique
+  level               String        // "Certificate", "Diploma"
+  duration            String        // e.g. "2 Years", "3 Years"
+  minGradeRequirement String        // JSON string
+  intakeCapacity      Int
+  intakePeriod        String        // e.g. "September 2026"
+  isActive            Boolean       @default(true)
+  feesStructure       String        // JSON string storing semester fees breakdown
+
+  primaryApplications   Application[] @relation("PrimaryApplications")
+  secondaryApplications Application[] @relation("SecondaryApplications")
+}
+
+model Application {
+  id                   String           @id @default(uuid())
+  userId               String
+  user                 User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  programmeId          String
+  programme            Programme        @relation("PrimaryApplications", fields: [programmeId], references: [id], onDelete: Restrict)
+  secondaryProgrammeId String?
+  secondaryProgramme   Programme?       @relation("SecondaryApplications", fields: [secondaryProgrammeId], references: [id], onDelete: SetNull)
+
+  status               String           // "draft", "submitted", "eligibility_passed", "eligibility_failed", "under_review", "admitted", "rejected", "letter_issued"
+  personalDetails      String           // JSON string
+  kcseIndexNo          String
+  kcseYear             Int
+  kcseMeanGrade        String
+  subjectGrades        String           // JSON string
+  eligibilityResult    String?          // JSON string
+
+  paymentStatus        String           @default("unpaid")
+  paymentMethod        String?
+  paymentReference     String?
+  paymentAmount        Float?
+  paymentVerifiedAt    DateTime?
+  paymentSlipUrl       String?
+  paymentReceiptUrl    String?
+  summaryReceiptUrl    String?
+
+  submittedAt          DateTime?
+  reviewedById         String?
+  reviewedBy           User?            @relation("ReviewedApplications", fields: [reviewedById], references: [id])
+  reviewedAt           DateTime?
+  reviewNotes          String?
+
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  documents            Document[]
+  admissionLetter      AdmissionLetter?
+}
+
+model Document {
+  id            String      @id @default(uuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  type          String      // "id_copy", "kcse_cert", "photo", "birth_cert"
+  fileUrl       String
+  fileName      String
+  uploadedAt    DateTime    @default(now())
+  verified      Boolean     @default(false)
+}
+
+model AdmissionLetter {
+  id            String      @id @default(uuid())
+  applicationId String      @unique
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  serialNumber  String      @unique
+  pdfUrl        String
+  issuedAt      DateTime    @default(now())
+  reportingDate String
+  generatedById String
+  generatedBy   User        @relation("IssuedLetters", fields: [generatedById], references: [id])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel   String   // "email", "sms"
+  subject   String?
+  message   String
+  status    String   // "sent", "failed"
+  sentAt    DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  actorId   String
+  actor     User     @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  action    String
+  entity    String
+  entityId  String
+  ipAddress String?
+  timestamp DateTime @default(now())
+}
+
+model Ticket {
+  id          String          @id @default(uuid())
+  userId      String
+  user        User            @relation("UserTickets", fields: [userId], references: [id], onDelete: Cascade)
+  subject     String
+  category    String
+  status      String          @default("open")
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  messages    TicketMessage[]
+}
+
+model TicketMessage {
+  id        String   @id @default(uuid())
+  ticketId  String
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    User     @relation("SenderMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  message   String
+  createdAt DateTime @default(now())
+}
+
+// Content & Procurement tables managed via src/lib/siteContent.ts and src/lib/tenders.ts
+model NewsArticle {
+  id          String  @id
+  title       String
+  category    String  @default("General")
+  dateLabel   String
+  excerpt     String
+  body        String  @default("")
+  ctaLabel    String  @default("Read More")
+  ctaHref     String  @default("/news")
+  isPublished Int     @default(1)
+  createdById String?
+  createdAt   String
+  updatedAt   String
+}
+
+model SiteContent {
+  key         String  @id
+  value       String
+  updatedById String?
+  updatedAt   String
+}
+
+model MediaAsset {
+  id           String  @id
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  data         String
+  uploadedById String?
+  createdAt    String
+}
+
+model Tender {
+  id                     String  @id
+  referenceNo            String  @unique
+  title                  String
+  category               String
+  status                 String  @default("open")
+  summary                String
+  requirements           String  @default("")
+  eligibility            String  @default("Open to All Qualified Bidders")
+  tenderFee              String  @default("Free Download / KES 1,000 Hard Copy")
+  closingDate            String
+  openingVenue           String  @default("Borabu Teachers Training College Boardroom, Main Campus")
+  submissionInstructions String  @default("")
+  documentUrl            String  @default("")
+  contactPerson          String  @default("Procurement Office")
+  contactEmail           String  @default("info@borabuttc.ac.ke")
+  contactPhone           String  @default("0746 211 764")
+  createdById            String?
+  createdAt              String
+  updatedAt              String
+}

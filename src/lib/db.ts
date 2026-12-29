@@ -1,11 +1,66 @@
 import fs from 'fs';
 import path from 'path';
+import { Pool } from 'pg';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 import { PrismaClient } from '../generated/prisma/client';
 
 declare global {
   var prisma: PrismaClient | undefined;
+  var __bttcPgPool: Pool | undefined;
   var __bttcSqliteConfigured: boolean | undefined;
+}
+
+export function isPostgresUrl(url?: string): boolean {
+  const value = (url ?? '').trim();
+  return value.startsWith('postgres://') || value.startsWith('postgresql://');
+}
+
+export function isPostgresDatabase(): boolean {
+  return isPostgresUrl(process.env.DATABASE_URL);
+}
+
+/**
+ * Rewrites SQLite-style `?` parameter placeholders to PostgreSQL `$1, $2, ...`
+ * when running against PostgreSQL (skipping single-quoted string literals).
+ */
+export function formatSqlParams(sql: string): string {
+  if (!isPostgresDatabase()) return sql;
+  let paramIndex = 0;
+  let inSingleQuote = false;
+  let result = '';
+
+  for (let i = 0; i < sql.length; i++) {
+    const ch = sql[i];
+    if (ch === "'") {
+      result += ch;
+      if (inSingleQuote && sql[i + 1] === "'") {
+        result += sql[i + 1];
+        i++;
+      } else {
+        inSingleQuote = !inSingleQuote;
+      }
+      continue;
+    }
+    if (ch === '?' && !inSingleQuote) {
+      paramIndex += 1;
+      result += `$${paramIndex}`;
+    } else {
+      result += ch;
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Builds a Prisma `contains` filter that is case-insensitive on both SQLite and PostgreSQL.
+ */
+export function insensitiveContains(value: string): { contains: string } {
+  if (isPostgresDatabase()) {
+    return { contains: value, mode: 'insensitive' } as unknown as { contains: string };
+  }
+  return { contains: value };
 }
 
 function resolveDatabaseUrl(): string {
@@ -22,8 +77,11 @@ function resolveDatabaseUrl(): string {
   }
 
   // On Vercel serverless functions, the bundled project directory is read-only.
-  // Copy the bundled SQLite database to /tmp/dev.db on cold start so writes succeed.
+  // Without DATABASE_URL pointing to PostgreSQL, fall back to a temporary /tmp SQLite copy.
   if (process.env.VERCEL) {
+    console.warn(
+      'WARNING: DATABASE_URL is not set on Vercel. Falling back to ephemeral /tmp/dev.db; attach a hosted PostgreSQL database (Neon/Supabase) for persistent accounts.'
+    );
     const tmpDbPath = '/tmp/dev.db';
     if (!fs.existsSync(tmpDbPath)) {
       const bundledDbPath = path.join(process.cwd(), 'prisma', 'dev.db');
@@ -39,15 +97,30 @@ function resolveDatabaseUrl(): string {
 }
 
 const databaseUrl = resolveDatabaseUrl();
+const usingPostgres = isPostgresUrl(databaseUrl);
 
 if (!global.prisma) {
-  const adapter = new PrismaBetterSqlite3({ url: databaseUrl });
-  global.prisma = new PrismaClient({ adapter });
+  if (usingPostgres) {
+    const pool =
+      global.__bttcPgPool ??
+      new Pool({
+        connectionString: databaseUrl,
+        max: 5,
+        idleTimeoutMillis: 10000,
+        connectionTimeoutMillis: 10000,
+      });
+    global.__bttcPgPool = pool;
+    const adapter = new PrismaPg(pool);
+    global.prisma = new PrismaClient({ adapter });
+  } else {
+    const adapter = new PrismaBetterSqlite3({ url: databaseUrl });
+    global.prisma = new PrismaClient({ adapter });
+  }
 }
 
 const prisma = global.prisma;
 
-if (!global.__bttcSqliteConfigured && databaseUrl.startsWith('file:')) {
+if (!usingPostgres && !global.__bttcSqliteConfigured && databaseUrl.startsWith('file:')) {
   global.__bttcSqliteConfigured = true;
   void (async () => {
     try {

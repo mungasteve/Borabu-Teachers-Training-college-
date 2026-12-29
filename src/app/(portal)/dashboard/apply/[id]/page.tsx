@@ -569,7 +569,12 @@ export default function ApplicationWizardPage() {
         throw new Error(data.error || 'Failed to submit application.');
       }
 
-      showToast('Application submitted successfully!', 'success');
+      showToast(
+        data.autoAccepted && data.serialNumber
+          ? `Application accepted! Admission letter ${data.serialNumber} is ready on your dashboard.`
+          : 'Application submitted successfully!',
+        'success'
+      );
       window.location.assign('/dashboard');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to submit application.';
@@ -1327,7 +1332,7 @@ export default function ApplicationWizardPage() {
         {currentStep === 6 && (
           <div>
             <p style={{ fontSize: '13px', color: 'var(--text-light)', marginBottom: '20px' }}>
-              Please review all entries before submitting. Submissions are locked and cannot be edited.
+              Please review all entries before submitting. Once your required application fee (KES 1,000) is verified, your application will be automatically accepted and your admission letter issued immediately. Submissions are locked and cannot be edited.
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', background: 'var(--bg-main)', padding: '20px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', fontSize: '13px' }}>

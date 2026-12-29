@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { prisma } from '@/lib/db';
+import { formatSqlParams, prisma } from '@/lib/db';
 import {
   DEFAULT_COLLEGE_PROFILE,
   DEFAULT_FAQS,
@@ -75,10 +75,10 @@ export async function ensureSiteContentTables(): Promise<void> {
       const art = DEFAULT_NEWS_ARTICLES[i];
       const ts = new Date(Date.now() - i * 1000).toISOString();
       await prisma.$executeRawUnsafe(
-        `INSERT INTO "NewsArticle" (
+        formatSqlParams(`INSERT INTO "NewsArticle" (
           "id", "title", "category", "dateLabel", "excerpt", "body",
           "ctaLabel", "ctaHref", "isPublished", "createdById", "createdAt", "updatedAt"
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
         crypto.randomUUID(),
         art.title,
         art.category,
@@ -138,7 +138,7 @@ export async function listNews(options?: {
 
   const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
   const rows = (await prisma.$queryRawUnsafe(
-    `SELECT * FROM "NewsArticle" ${whereSql} ORDER BY "createdAt" DESC`,
+    formatSqlParams(`SELECT * FROM "NewsArticle" ${whereSql} ORDER BY "createdAt" DESC`),
     ...params
   )) as RawNewsRow[];
   return rows.map(mapNewsRow);
@@ -147,7 +147,7 @@ export async function listNews(options?: {
 export async function getNewsById(id: string): Promise<NewsArticleRecord | null> {
   await ensureSiteContentTables();
   const rows = (await prisma.$queryRawUnsafe(
-    `SELECT * FROM "NewsArticle" WHERE "id" = ? LIMIT 1`,
+    formatSqlParams(`SELECT * FROM "NewsArticle" WHERE "id" = ? LIMIT 1`),
     id
   )) as RawNewsRow[];
   return rows[0] ? mapNewsRow(rows[0]) : null;
@@ -161,10 +161,10 @@ export async function createNews(
   const now = new Date().toISOString();
 
   await prisma.$executeRawUnsafe(
-    `INSERT INTO "NewsArticle" (
+    formatSqlParams(`INSERT INTO "NewsArticle" (
       "id", "title", "category", "dateLabel", "excerpt", "body",
       "ctaLabel", "ctaHref", "isPublished", "createdById", "createdAt", "updatedAt"
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
     id,
     data.title,
     data.category,
@@ -203,10 +203,10 @@ export async function updateNews(
   const now = new Date().toISOString();
 
   await prisma.$executeRawUnsafe(
-    `UPDATE "NewsArticle" SET
+    formatSqlParams(`UPDATE "NewsArticle" SET
       "title" = ?, "category" = ?, "dateLabel" = ?, "excerpt" = ?, "body" = ?,
       "ctaLabel" = ?, "ctaHref" = ?, "isPublished" = ?, "updatedAt" = ?
-     WHERE "id" = ?`,
+     WHERE "id" = ?`),
     merged.title,
     merged.category,
     merged.dateLabel,
@@ -226,7 +226,7 @@ export async function deleteNews(id: string): Promise<boolean> {
   await ensureSiteContentTables();
   const existing = await getNewsById(id);
   if (!existing) return false;
-  await prisma.$executeRawUnsafe(`DELETE FROM "NewsArticle" WHERE "id" = ?`, id);
+  await prisma.$executeRawUnsafe(formatSqlParams(`DELETE FROM "NewsArticle" WHERE "id" = ?`), id);
   return true;
 }
 
@@ -241,7 +241,7 @@ const SECTION_DEFAULTS: Record<SiteSectionKey, unknown> = {
 export async function getSiteSection<T>(key: SiteSectionKey): Promise<T> {
   await ensureSiteContentTables();
   const rows = (await prisma.$queryRawUnsafe(
-    `SELECT "value" FROM "SiteContent" WHERE "key" = ? LIMIT 1`,
+    formatSqlParams(`SELECT "value" FROM "SiteContent" WHERE "key" = ? LIMIT 1`),
     key
   )) as Array<{ value: string }>;
 
@@ -266,12 +266,12 @@ export async function setSiteSection(
   const serialized = JSON.stringify(value);
 
   await prisma.$executeRawUnsafe(
-    `INSERT INTO "SiteContent" ("key", "value", "updatedById", "updatedAt")
+    formatSqlParams(`INSERT INTO "SiteContent" ("key", "value", "updatedById", "updatedAt")
      VALUES (?, ?, ?, ?)
      ON CONFLICT("key") DO UPDATE SET
        "value" = excluded."value",
        "updatedById" = excluded."updatedById",
-       "updatedAt" = excluded."updatedAt"`,
+       "updatedAt" = excluded."updatedAt"`),
     key,
     serialized,
     updatedById,
@@ -305,8 +305,8 @@ export async function saveMediaAsset(input: {
   const base64Data = input.buffer.toString('base64');
 
   await prisma.$executeRawUnsafe(
-    `INSERT INTO "MediaAsset" ("id", "fileName", "mimeType", "sizeBytes", "data", "uploadedById", "createdAt")
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    formatSqlParams(`INSERT INTO "MediaAsset" ("id", "fileName", "mimeType", "sizeBytes", "data", "uploadedById", "createdAt")
+     VALUES (?, ?, ?, ?, ?, ?, ?)`),
     id,
     input.fileName,
     input.mimeType,
@@ -334,7 +334,7 @@ export async function getMediaAsset(id: string): Promise<{
 } | null> {
   await ensureSiteContentTables();
   const rows = (await prisma.$queryRawUnsafe(
-    `SELECT "id", "fileName", "mimeType", "sizeBytes", "data" FROM "MediaAsset" WHERE "id" = ? LIMIT 1`,
+    formatSqlParams(`SELECT "id", "fileName", "mimeType", "sizeBytes", "data" FROM "MediaAsset" WHERE "id" = ? LIMIT 1`),
     id
   )) as Array<{
     id: string;

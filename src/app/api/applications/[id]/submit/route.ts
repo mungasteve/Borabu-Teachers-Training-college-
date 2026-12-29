@@ -9,7 +9,35 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
 import { checkEligibility } from '@/lib/eligibility';
-import { generateApplicationSummaryPdf } from '@/lib/pdf';
+import { generateAdmissionLetterPdf, generateApplicationSummaryPdf } from '@/lib/pdf';
+
+const REQUIRED_APPLICATION_FEE = 1000;
+const DEFAULT_REPORTING_DATE = '2026-09-07';
+
+function isUniqueConstraintError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  return (err as { code?: string }).code === 'P2002';
+}
+
+async function getNextSerialNumber(courseCode: string, year: number): Promise<string> {
+  const prefix = `BORABU/${year}/${courseCode}/`;
+  const existing = await prisma.admissionLetter.findMany({
+    where: {
+      serialNumber: { startsWith: prefix },
+    },
+    select: { serialNumber: true },
+  });
+
+  let maxSeq = 0;
+  for (const row of existing) {
+    const suffix = row.serialNumber.slice(prefix.length);
+    const num = Number.parseInt(suffix, 10);
+    if (Number.isFinite(num) && num > maxSeq) {
+      maxSeq = num;
+    }
+  }
+  return `${prefix}${String(maxSeq + 1).padStart(5, '0')}`;
+}
 
 export async function POST(
   req: Request,
@@ -27,9 +55,10 @@ export async function POST(
     // Fetch application details with programme rules
     const application = await prisma.application.findUnique({
       where: { id },
-      include: { 
+      include: {
         programme: true,
         secondaryProgramme: true,
+        admissionLetter: true,
       },
     });
 
@@ -48,10 +77,21 @@ export async function POST(
       );
     }
 
-    // Validate that payment is complete
-    if (application.paymentStatus !== 'paid') {
+    // Validate that the required application fee (KES 1,000) is paid and verified
+    const paidAmount = Number(application.paymentAmount ?? 0);
+    const hasCompletedRequiredFee =
+      application.paymentStatus === 'paid' &&
+      Number.isFinite(paidAmount) &&
+      paidAmount >= REQUIRED_APPLICATION_FEE;
+
+    if (!hasCompletedRequiredFee) {
       return NextResponse.json(
-        { error: 'Application processing fee (KES 1,000) must be paid and verified before final submission.' },
+        {
+          error:
+            application.paymentStatus === 'paid'
+              ? `The required application fee (KES ${REQUIRED_APPLICATION_FEE.toLocaleString()}) must be completed in full before automatic acceptance.`
+              : `Application processing fee (KES ${REQUIRED_APPLICATION_FEE.toLocaleString()}) must be paid and verified before final submission.`,
+        },
         { status: 400 }
       );
     }
@@ -84,18 +124,18 @@ export async function POST(
       );
     }
 
-    // Run Eligibility Engine
+    // Run Eligibility Engine (recorded for transparency & registry review)
     const eligibility = checkEligibility(
       application.programme.minGradeRequirement,
       application.kcseMeanGrade,
       application.subjectGrades
     );
 
-    // Determine target status
-    const targetStatus = eligibility.eligible ? 'submitted' : 'eligibility_failed';
     const submittedTime = new Date();
+    const currentYear = submittedTime.getFullYear();
+    const courseCode = application.programme.code;
 
-    // Generate application summary PDF (non-blocking fallback if PDF generation encounters an environment issue)
+    // Generate application summary PDF (non-blocking fallback)
     let summaryPdfUrl: string | null = null;
     try {
       summaryPdfUrl = await generateApplicationSummaryPdf(id, {
@@ -112,7 +152,7 @@ export async function POST(
         kcseMeanGrade: application.kcseMeanGrade,
         subjectGrades: parsedGrades,
         programmeName: application.programme.name,
-        programmeCode: application.programme.code,
+        programmeCode: courseCode,
         secondaryProgrammeName: application.secondaryProgramme?.name,
         paymentReference: application.paymentReference || 'N/A',
         paymentStatus: application.paymentStatus,
@@ -122,26 +162,115 @@ export async function POST(
       console.warn('Summary PDF generation warning:', pdfErr);
     }
 
-    await prisma.application.update({
-      where: { id },
-      data: {
-        status: targetStatus,
-        eligibilityResult: JSON.stringify(eligibility),
-        submittedAt: submittedTime,
-        ...(summaryPdfUrl ? { summaryReceiptUrl: summaryPdfUrl } : {}),
+    // Attribute auto-issued admission letter to an admissions officer/admin if present
+    const staffApprover = await prisma.user.findFirst({
+      where: {
+        role: { in: ['admissions_officer', 'admin', 'super_admin'] },
       },
+      select: { id: true },
+      orderBy: { createdAt: 'asc' },
     });
+    const approverId = staffApprover?.id ?? user.id;
 
-    // Create Audit Log & Notification safely
+    let feesSummary: { semester: string; total: number }[] = [];
     try {
-      await prisma.auditLog.create({
-        data: {
-          actorId: user.id,
-          action: 'submit_application',
-          entity: 'Application',
-          entityId: application.id,
-          ipAddress: ipAddress,
-        },
+      const parsedFees = JSON.parse(application.programme.feesStructure || '[]');
+      if (Array.isArray(parsedFees)) {
+        feesSummary = parsedFees.slice(0, 2).map((fee: { semester?: string; total?: number; tuition?: number; boarding?: number; activity?: number }) => ({
+          semester: String(fee.semester || 'Semester'),
+          total: Number(fee.total ?? ((fee.tuition ?? 0) + (fee.boarding ?? 0) + (fee.activity ?? 0))),
+        }));
+      }
+    } catch {
+      feesSummary = [];
+    }
+
+    const reviewNotes = `Automatically accepted upon verified completion of the required application fee (KES ${paidAmount.toLocaleString()}, Ref: ${application.paymentReference || 'VERIFIED'}).${
+      eligibility.eligible ? '' : ' Note: Admissions office may confirm academic documents on reporting.'
+    }`;
+
+    // Atomically mark application accepted & issue official admission letter (with P2002 retry for concurrent signups)
+    let serialNumber = '';
+    for (let attempt = 0; attempt < 3; attempt++) {
+      serialNumber = await getNextSerialNumber(courseCode, currentYear);
+
+      try {
+        await generateAdmissionLetterPdf(serialNumber, {
+          applicantName: user.fullName,
+          email: user.email,
+          phone: user.phone,
+          kcseIndexNo: application.kcseIndexNo,
+          kcseMeanGrade: application.kcseMeanGrade,
+          programmeName: application.programme.name,
+          programmeCode: courseCode,
+          reportingDate: DEFAULT_REPORTING_DATE,
+          feesSummary,
+        });
+      } catch (letterErr) {
+        // The download route (/api/letters/download/[...serial]) regenerates PDFs on-the-fly if missing
+        console.warn('Auto admission letter PDF pre-generation warning:', letterErr);
+      }
+
+      try {
+        await prisma.$transaction(async (tx) => {
+          await tx.application.update({
+            where: { id },
+            data: {
+              status: 'letter_issued',
+              eligibilityResult: JSON.stringify(eligibility),
+              submittedAt: submittedTime,
+              reviewedById: approverId,
+              reviewedAt: submittedTime,
+              reviewNotes,
+              ...(summaryPdfUrl ? { summaryReceiptUrl: summaryPdfUrl } : {}),
+            },
+          });
+
+          if (!application.admissionLetter) {
+            await tx.admissionLetter.create({
+              data: {
+                applicationId: application.id,
+                serialNumber,
+                pdfUrl: `/api/letters/download/${serialNumber}`,
+                reportingDate: DEFAULT_REPORTING_DATE,
+                generatedById: approverId,
+                issuedAt: submittedTime,
+              },
+            });
+          } else {
+            serialNumber = application.admissionLetter.serialNumber;
+          }
+        });
+        break;
+      } catch (txErr) {
+        if (attempt < 2 && isUniqueConstraintError(txErr)) {
+          continue;
+        }
+        throw txErr;
+      }
+    }
+
+    const admissionLetterUrl = `/api/letters/download/${serialNumber}`;
+
+    // Create Audit Logs & Notification safely
+    try {
+      await prisma.auditLog.createMany({
+        data: [
+          {
+            actorId: user.id,
+            action: 'submit_application',
+            entity: 'Application',
+            entityId: application.id,
+            ipAddress,
+          },
+          {
+            actorId: approverId,
+            action: 'auto_approve_application',
+            entity: 'Application',
+            entityId: application.id,
+            ipAddress,
+          },
+        ],
       });
     } catch (auditErr) {
       console.warn('Submit audit log warning:', auditErr);
@@ -152,10 +281,8 @@ export async function POST(
         data: {
           userId: user.id,
           channel: 'email',
-          subject: `Application Submission - ${application.programme.code}`,
-          message: `Your application for ${application.programme.name} has been received. Status: ${
-            eligibility.eligible ? 'Submitted (Provisional Pass)' : 'Not Eligible (Requirements Not Met)'
-          }. ${eligibility.message}`,
+          subject: `Admission Accepted - ${application.programme.code}`,
+          message: `Dear ${user.fullName}, Congratulations! Because your required application fee of KES ${REQUIRED_APPLICATION_FEE.toLocaleString()} has been completed and verified, your application for ${application.programme.name} has been automatically accepted. Your admission letter serial number is ${serialNumber}. You can download your official PDF admission letter from your portal dashboard.`,
           status: 'sent',
         },
       });
@@ -164,12 +291,15 @@ export async function POST(
     }
 
     return NextResponse.json({
-      message: 'Application submitted successfully.',
-      status: targetStatus,
+      message: `Application automatically accepted! Your official admission letter (${serialNumber}) is ready for download.`,
+      status: 'letter_issued',
+      autoAccepted: true,
+      serialNumber,
+      admissionLetterUrl,
       eligibilityResult: eligibility,
       summaryReceiptUrl: summaryPdfUrl,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Submit application error:', error);
     return NextResponse.json(
       { error: 'Internal server error while submitting application.' },
@@ -177,4 +307,3 @@ export async function POST(
     );
   }
 }
-

@@ -6,7 +6,7 @@
  */
 
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { insensitiveContains, prisma } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
 
 export async function GET(req: Request) {
@@ -40,9 +40,9 @@ export async function GET(req: Request) {
 
     if (search) {
       whereClause.OR = [
-        { user: { fullName: { contains: search } } },
-        { kcseIndexNo: { contains: search } },
-        { user: { email: { contains: search } } },
+        { user: { fullName: insensitiveContains(search) } },
+        { kcseIndexNo: insensitiveContains(search) },
+        { user: { email: insensitiveContains(search) } },
       ];
     }
 

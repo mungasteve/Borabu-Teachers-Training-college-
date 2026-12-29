@@ -54,7 +54,13 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Use standalone only for Docker/Cloud Run; Vercel requires standard serverless output
   ...(process.env.VERCEL ? {} : { output: "standalone" }),
-  serverExternalPackages: ["@prisma/client", "better-sqlite3", "@prisma/adapter-better-sqlite3"],
+  serverExternalPackages: [
+    "@prisma/client",
+    "better-sqlite3",
+    "@prisma/adapter-better-sqlite3",
+    "pg",
+    "@prisma/adapter-pg",
+  ],
   outputFileTracingIncludes: {
     "/api/**/*": ["./prisma/dev.db"],
   },

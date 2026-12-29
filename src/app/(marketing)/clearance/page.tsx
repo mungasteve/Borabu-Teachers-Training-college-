@@ -1,71 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { Printer, Download, RotateCcw } from 'lucide-react';
+import { Printer, Download, FileText, Loader2, RotateCcw } from 'lucide-react';
 import { COLLEGE_INFO } from '@/lib/collegeInfo';
-
-const CLEARANCE_DEPARTMENTS = [
-  {
-    no: 1,
-    department: 'Academic Department / Head of Department (HoD)',
-    item: 'Coursework, assignments, assessment portfolios, and departmental equipment returned',
-  },
-  {
-    no: 2,
-    department: 'College Library & Resource Center',
-    item: 'All borrowed textbooks, curriculum designs, journals, and overdue library fines cleared',
-  },
-  {
-    no: 3,
-    department: 'Science Laboratories',
-    item: 'Lab apparatus, glassware, manuals, and breakage charges cleared',
-  },
-  {
-    no: 4,
-    department: 'ICT & Computer Lab',
-    item: 'Workstation accessories, headsets, and digital media items returned intact',
-  },
-  {
-    no: 5,
-    department: 'Boarding / Hostels (Dean of Trainee Welfare)',
-    item: 'Bed, mattress, locker keys, and room inspection completed without damage',
-  },
-  {
-    no: 6,
-    department: 'Catering / Dining Hall',
-    item: 'Utensils, meal card, and any catering obligations cleared',
-  },
-  {
-    no: 7,
-    department: 'Games, Sports & Co-curricular',
-    item: 'Jerseys, hockey sticks, balls, track-suits, and college sports equipment returned',
-  },
-  {
-    no: 8,
-    department: 'Teaching Practicum Office',
-    item: 'Assessment files, observation books, and school attachment records handed in',
-  },
-  {
-    no: 9,
-    department: 'Student Council / Clubs & Societies',
-    item: 'Student leadership assets, club funds, or society equipment accounted for',
-  },
-  {
-    no: 10,
-    department: 'Finance / Accounts Office (Bursar)',
-    item: 'All tuition, boarding, KNEC, and other official fee balances settled in full',
-  },
-  {
-    no: 11,
-    department: 'Estate & Security Office',
-    item: 'Student ID card surrendered / verified and campus property cleared',
-  },
-  {
-    no: 12,
-    department: 'College Registrar & Principal',
-    item: 'Final verification and approval for certificate / transcript / transfer release',
-  },
-];
+import { CLEARANCE_DEPARTMENTS } from '@/lib/clearanceConstants';
 
 export default function ClearancePage() {
   const [form, setForm] = useState({
@@ -78,6 +16,8 @@ export default function ClearancePage() {
     reason: 'Completion / Graduation',
     clearanceDate: new Date().toISOString().split('T')[0],
   });
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
 
   const escapeHtml = (value: string) =>
     value
@@ -86,6 +26,49 @@ export default function ClearancePage() {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+
+  const handleDownloadPdf = async () => {
+    setDownloadingPdf(true);
+    setDownloadError('');
+    try {
+      const params = new URLSearchParams({
+        fullName: form.fullName,
+        admissionNo: form.admissionNo,
+        idNumber: form.idNumber,
+        phone: form.phone,
+        programme: form.programme,
+        yearOfStudy: form.yearOfStudy,
+        reason: form.reason,
+        clearanceDate: form.clearanceDate,
+      });
+
+      const res = await fetch(`/api/clearance/pdf?${params.toString()}`, {
+        method: 'GET',
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Failed to generate clearance PDF.');
+      }
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      const safeAdm = (form.admissionNo || 'blank').replace(/[^a-zA-Z0-9_-]/g, '') || 'blank';
+      link.download = `Borabu-TTC-Student-Clearance-Form-${safeAdm}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setDownloadError(
+        err instanceof Error ? err.message : 'Unable to download PDF right now. Please try again.'
+      );
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
 
   const handleDownloadWordDoc = () => {
     const rowsHtml = CLEARANCE_DEPARTMENTS.map(
@@ -167,14 +150,24 @@ export default function ClearancePage() {
         <span className="section-tag">Academic Registry &amp; Student Services</span>
         <h1 className="section-title">Student Clearance Form</h1>
         <p className="section-desc">
-          Complete your student details below, then print the official clearance sheet or download
-          an editable Word document (<code>.doc</code>) to present across all college departments.
+          Complete your student details below (or leave them blank), then download an official
+          print-ready <strong>PDF (.pdf)</strong>, an editable Word document (<code>.doc</code>), or
+          print directly to present across all college departments.
         </p>
       </header>
 
       <div className="clearance-toolbar no-print">
-        <button type="button" className="btn btn-primary" onClick={handleDownloadWordDoc}>
-          <Download size={15} />
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={handleDownloadPdf}
+          disabled={downloadingPdf}
+        >
+          {downloadingPdf ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+          <span>{downloadingPdf ? 'Generating PDF...' : 'Download PDF Form (.pdf)'}</span>
+        </button>
+        <button type="button" className="btn btn-secondary" onClick={handleDownloadWordDoc}>
+          <FileText size={15} />
           <span>Download Word Form (.doc)</span>
         </button>
         <button type="button" className="btn btn-secondary" onClick={() => window.print()}>
@@ -184,7 +177,8 @@ export default function ClearancePage() {
         <button
           type="button"
           className="btn btn-secondary"
-          onClick={() =>
+          onClick={() => {
+            setDownloadError('');
             setForm({
               fullName: '',
               admissionNo: '',
@@ -194,13 +188,31 @@ export default function ClearancePage() {
               yearOfStudy: 'Year 3',
               reason: 'Completion / Graduation',
               clearanceDate: new Date().toISOString().split('T')[0],
-            })
-          }
+            });
+          }}
         >
           <RotateCcw size={15} />
           <span>Clear Fields</span>
         </button>
       </div>
+
+      {downloadError && (
+        <div
+          role="alert"
+          className="no-print"
+          style={{
+            marginBottom: '20px',
+            padding: '12px 16px',
+            borderRadius: 'var(--radius-md)',
+            background: 'hsl(0, 72%, 96%)',
+            border: '1px solid hsl(0, 72%, 80%)',
+            color: 'hsl(0, 72%, 32%)',
+            fontSize: '13.5px',
+          }}
+        >
+          {downloadError}
+        </div>
+      )}
 
       {/* Optional Pre-fill Panel */}
       <section className="card no-print" style={{ marginBottom: '28px' }}>
@@ -263,6 +275,20 @@ export default function ClearancePage() {
             </select>
           </div>
           <div className="form-group">
+            <label className="form-label">Year / Class</label>
+            <select
+              className="form-input"
+              value={form.yearOfStudy}
+              onChange={(e) => setForm({ ...form, yearOfStudy: e.target.value })}
+            >
+              <option>Year 1</option>
+              <option>Year 2</option>
+              <option>Year 3</option>
+              <option>Upgrade / Holiday Cohort</option>
+              <option>Short Course Cohort</option>
+            </select>
+          </div>
+          <div className="form-group">
             <label className="form-label">Reason for Clearance</label>
             <select
               className="form-input"
@@ -275,6 +301,15 @@ export default function ClearancePage() {
               <option>Withdrawal</option>
               <option>End of Year / Academic Break</option>
             </select>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Clearance Date</label>
+            <input
+              type="date"
+              className="form-input"
+              value={form.clearanceDate}
+              onChange={(e) => setForm({ ...form, clearanceDate: e.target.value })}
+            />
           </div>
         </div>
       </section>
@@ -311,6 +346,9 @@ export default function ClearancePage() {
           </div>
           <div>
             <strong>Programme:</strong> <span>{form.programme}</span>
+          </div>
+          <div>
+            <strong>Year / Class:</strong> <span>{form.yearOfStudy}</span>
           </div>
           <div>
             <strong>Reason &amp; Date:</strong>{' '}
