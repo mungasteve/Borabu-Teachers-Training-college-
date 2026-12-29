@@ -8,6 +8,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
+import { getStudentProfile } from '@/lib/studentProfile';
 
 // GET: Fetch applicant's own applications
 export async function GET() {
@@ -89,16 +90,34 @@ export async function POST(req: Request) {
       );
     }
 
+    // Prefill draft from saved Student Profile (if available)
+    const [account, extended] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: user.id },
+        select: { kinPhone: true },
+      }),
+      getStudentProfile(user.id).catch(() => null),
+    ]);
+
+    const prefillDetails: Record<string, string> = {};
+    if (extended?.dateOfBirth) prefillDetails.dob = extended.dateOfBirth;
+    if (extended?.gender) prefillDetails.gender = extended.gender;
+    if (extended?.idNumber) prefillDetails.idNumber = extended.idNumber;
+    if (extended?.county) prefillDetails.county = extended.county;
+    if (account?.kinPhone) prefillDetails.guardianContact = account.kinPhone;
+
+    const prefillYear = extended?.kcseYear ? parseInt(extended.kcseYear, 10) : 0;
+
     // Create draft
     const application = await prisma.application.create({
       data: {
         userId: user.id,
         programmeId: programmeId,
         status: 'draft',
-        personalDetails: JSON.stringify({}),
-        kcseIndexNo: '',
-        kcseYear: 0,
-        kcseMeanGrade: '',
+        personalDetails: JSON.stringify(prefillDetails),
+        kcseIndexNo: extended?.kcseIndexNo || '',
+        kcseYear: Number.isInteger(prefillYear) && prefillYear >= 1989 ? prefillYear : 0,
+        kcseMeanGrade: extended?.kcseMeanGrade || '',
         subjectGrades: JSON.stringify({}),
       },
     });

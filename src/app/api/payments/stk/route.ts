@@ -66,7 +66,15 @@ export async function POST(req: Request) {
     const consumerSecret = process.env.MPESA_CONSUMER_SECRET;
     const shortcode = process.env.MPESA_SHORTCODE || '174379';
     const passkey = process.env.MPESA_PASSKEY || 'bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919';
-    const callbackUrl = process.env.MPESA_CALLBACK_URL || 'https://example.com/api/payments/callback';
+    const appBase = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/+$/, '');
+    const callbackSecret = process.env.MPESA_CALLBACK_SECRET?.trim();
+    const rawCallbackUrl =
+      process.env.MPESA_CALLBACK_URL?.trim() ||
+      (appBase ? `${appBase}/api/payments/callback` : '');
+    const callbackUrl =
+      rawCallbackUrl && callbackSecret && !rawCallbackUrl.includes('token=')
+        ? `${rawCallbackUrl}${rawCallbackUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(callbackSecret)}`
+        : rawCallbackUrl;
 
     const baseUrl = mpesaEnv === 'production' 
       ? 'https://api.safaricom.co.ke' 
@@ -98,9 +106,17 @@ export async function POST(req: Request) {
       return NextResponse.json({
         success: true,
         simulated: true,
-        message: 'Simulated STK Push triggered successfully. Click Verify to confirm mock payment.',
+        message:
+          'Test Mode: Live Safaricom Daraja credentials are not configured on this server, so no real prompt will arrive on your phone. Click "Confirm Test Payment" below to simulate paying KES 1,000.',
         checkoutRequestId: mockCheckoutId,
       });
+    }
+
+    if (!callbackUrl || callbackUrl.includes('example.com')) {
+      return NextResponse.json(
+        { error: 'M-Pesa callback URL is not configured. Set MPESA_CALLBACK_URL or NEXT_PUBLIC_APP_URL.' },
+        { status: 503 }
+      );
     }
 
     // 1. Fetch OAuth Access Token from Safaricom
@@ -138,8 +154,8 @@ export async function POST(req: Request) {
       PartyB: shortcode,
       PhoneNumber: formattedPhone,
       CallBackURL: callbackUrl,
-      AccountReference: application.programme.code,
-      TransactionDesc: `TTC Portal App Fee - ${user.fullName}`,
+      AccountReference: application.programme.code.slice(0, 12),
+      TransactionDesc: 'Borabu TTC App Fee',
     };
 
     console.log('[Daraja API] Initiating STK request for application:', applicationId);
@@ -155,16 +171,15 @@ export async function POST(req: Request) {
 
     const stkData = await stkRes.json();
 
-    if (!stkRes.ok) {
+    if (!stkRes.ok || String(stkData.ResponseCode ?? '') !== '0' || !stkData.CheckoutRequestID) {
       console.error('Daraja STK push failure:', stkData);
       return NextResponse.json({ 
-        error: stkData.errorMessage || 'Daraja STK Push trigger failed.',
-        details: stkData 
-      }, { status: stkRes.status });
+        error: stkData.errorMessage || stkData.ResponseDescription || 'Daraja STK Push trigger failed.',
+      }, { status: stkRes.ok ? 502 : stkRes.status });
     }
 
     // Save Safaricom Reference (CheckoutRequestID) for validation querying
-    const checkoutRequestId = stkData.CheckoutRequestID;
+    const checkoutRequestId = String(stkData.CheckoutRequestID);
     
     await prisma.application.update({
       where: { id: applicationId },
@@ -177,7 +192,8 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       success: true,
-      message: 'M-Pesa Express STK push dispatched successfully. Please check your phone.',
+      simulated: false,
+      message: 'M-Pesa prompt sent to your phone! Please enter your M-Pesa PIN, then click Verify Payment Status.',
       checkoutRequestId,
     });
   } catch (error: any) {

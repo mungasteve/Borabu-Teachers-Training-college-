@@ -179,10 +179,96 @@ export async function PATCH(
         subjectGrades: JSON.parse(updated.subjectGrades || '{}'),
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Update application error:', error);
     return NextResponse.json(
       { error: 'Internal server error while updating application.' },
+      { status: 500 }
+    );
+  }
+}
+
+// DELETE: Allow applicant to discard an unpaid draft application
+export async function DELETE(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const user = await getSessionUser();
+    if (!user || user.role !== 'applicant') {
+      return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+    }
+
+    const { id } = await params;
+
+    const application = await prisma.application.findUnique({
+      where: { id },
+      include: { documents: { select: { fileUrl: true } } },
+    });
+
+    if (!application) {
+      return NextResponse.json({ error: 'Application not found.' }, { status: 404 });
+    }
+
+    if (application.userId !== user.id) {
+      return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
+    }
+
+    if (application.status !== 'draft') {
+      return NextResponse.json(
+        { error: 'Only draft applications can be discarded. Submitted applications are locked.' },
+        { status: 400 }
+      );
+    }
+
+    if (application.paymentStatus === 'paid') {
+      return NextResponse.json(
+        { error: 'Paid draft applications cannot be discarded. Please contact Admissions via Support Tickets.' },
+        { status: 400 }
+      );
+    }
+
+    // Safely remove any local uploaded files strictly inside public/uploads
+    const fs = await import('fs');
+    const path = await import('path');
+    const uploadsDir = path.resolve(process.cwd(), 'public', 'uploads');
+    const localUrls = [
+      ...application.documents.map((d) => d.fileUrl),
+      ...(application.paymentSlipUrl ? [application.paymentSlipUrl] : []),
+    ];
+    for (const fileUrl of localUrls) {
+      if (fileUrl.startsWith('/uploads/')) {
+        try {
+          const resolved = path.resolve(process.cwd(), 'public', fileUrl.replace(/^\/+/, ''));
+          if (resolved.startsWith(uploadsDir + path.sep) && fs.existsSync(resolved)) {
+            fs.unlinkSync(resolved);
+          }
+        } catch (err) {
+          console.warn('Draft cleanup file warning:', err);
+        }
+      }
+    }
+
+    await prisma.application.delete({ where: { id } });
+
+    try {
+      await prisma.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: 'delete_draft_application',
+          entity: 'Application',
+          entityId: id,
+        },
+      });
+    } catch (auditErr) {
+      console.warn('Delete draft audit warning:', auditErr);
+    }
+
+    return NextResponse.json({ message: 'Draft application discarded successfully.' });
+  } catch (error: unknown) {
+    console.error('Delete draft application error:', error);
+    return NextResponse.json(
+      { error: 'Internal server error while discarding draft.' },
       { status: 500 }
     );
   }

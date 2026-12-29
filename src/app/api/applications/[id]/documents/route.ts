@@ -8,6 +8,11 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
+import {
+  DocumentScannerError,
+  DocumentScanType,
+  scanUploadedDocument,
+} from '@/lib/documentScanner';
 import fs from 'fs';
 import path from 'path';
 
@@ -49,13 +54,13 @@ export async function POST(
 
     if (!file || !type) {
       return NextResponse.json(
-        { error: 'File and document type (' + type + ') are required.' },
+        { error: 'File and document type are required.' },
         { status: 400 }
       );
     }
 
-    const allowedTypes = ['id_copy', 'kcse_cert', 'photo', 'birth_cert'];
-    if (!allowedTypes.includes(type)) {
+    const allowedTypes: DocumentScanType[] = ['id_copy', 'kcse_cert', 'photo', 'birth_cert'];
+    if (!allowedTypes.includes(type as DocumentScanType)) {
       return NextResponse.json(
         { error: 'Invalid document type. Allowed: ' + allowedTypes.join(', ') },
         { status: 400 }
@@ -64,6 +69,9 @@ export async function POST(
 
     // Size limit: 5MB
     const MAX_SIZE = 5 * 1024 * 1024;
+    if (file.size === 0) {
+      return NextResponse.json({ error: 'Uploaded file is empty.' }, { status: 400 });
+    }
     if (file.size > MAX_SIZE) {
       return NextResponse.json(
         { error: 'File size exceeds the 5MB limit.' },
@@ -115,6 +123,33 @@ export async function POST(
       );
     }
 
+    // Parse applicant context for cross-checking clearly legible identifiers
+    let personal: Record<string, string> = {};
+    try {
+      personal = JSON.parse(application.personalDetails || '{}');
+    } catch {
+      personal = {};
+    }
+
+    // Scan and verify document content BEFORE saving
+    const scan = await scanUploadedDocument(buffer, safeMimeType, type as DocumentScanType, {
+      applicantName: user.fullName,
+      idNumber: personal.idNumber || undefined,
+      kcseIndexNo: application.kcseIndexNo || undefined,
+      kcseMeanGrade: application.kcseMeanGrade || undefined,
+    });
+
+    if (!scan.valid) {
+      return NextResponse.json(
+        {
+          error: scan.reason,
+          rejected: true,
+          scan,
+        },
+        { status: 400 }
+      );
+    }
+
     const safeId = id.replace(/[^a-zA-Z0-9_-]/g, '');
     const safeOriginalName = path.basename(file.name).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
     const uploadsDir = path.resolve(process.cwd(), 'public', 'uploads');
@@ -161,7 +196,7 @@ export async function POST(
         data: {
           fileName: safeOriginalName,
           fileUrl: fileUrl,
-          verified: false,
+          verified: true,
           uploadedAt: new Date(),
         },
       });
@@ -170,18 +205,25 @@ export async function POST(
         data: {
           applicationId: id,
           type,
-          fileName: file.name,
+          fileName: safeOriginalName,
           fileUrl,
-          verified: false,
+          verified: true,
         },
       });
     }
 
     return NextResponse.json({
-      message: 'Document uploaded successfully.',
+      message: `Document scanned & verified: ${scan.detectedDocumentType}.`,
       document,
+      scan,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    if (error instanceof DocumentScannerError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status }
+      );
+    }
     console.error('Document upload error:', error);
     return NextResponse.json(
       { error: 'Internal server error during document upload.' },

@@ -59,6 +59,7 @@ export async function POST(
         programme: true,
         secondaryProgramme: true,
         admissionLetter: true,
+        documents: { select: { type: true, verified: true } },
       },
     });
 
@@ -91,6 +92,35 @@ export async function POST(
             application.paymentStatus === 'paid'
               ? `The required application fee (KES ${REQUIRED_APPLICATION_FEE.toLocaleString()}) must be completed in full before automatic acceptance.`
               : `Application processing fee (KES ${REQUIRED_APPLICATION_FEE.toLocaleString()}) must be paid and verified before final submission.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    // Validate that all 4 required documents are uploaded and passed verification
+    const requiredDocTypes = ['id_copy', 'kcse_cert', 'photo', 'birth_cert'];
+    const missingDocs = requiredDocTypes.filter(
+      (docType) => !application.documents.some((d) => d.type === docType)
+    );
+    if (missingDocs.length > 0) {
+      return NextResponse.json(
+        {
+          error: `Please upload all required documents before submitting (missing: ${missingDocs
+            .map((d) => d.replace('_', ' ').toUpperCase())
+            .join(', ')}).`,
+        },
+        { status: 400 }
+      );
+    }
+    const unverifiedDocs = requiredDocTypes.filter(
+      (docType) => !application.documents.some((d) => d.type === docType && d.verified)
+    );
+    if (unverifiedDocs.length > 0) {
+      return NextResponse.json(
+        {
+          error: `Please re-upload the following unverified documents so the scanner can verify them: ${unverifiedDocs
+            .map((d) => d.replace('_', ' ').toUpperCase())
+            .join(', ')}.`,
         },
         { status: 400 }
       );

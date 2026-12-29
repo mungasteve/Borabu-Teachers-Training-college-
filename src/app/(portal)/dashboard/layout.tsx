@@ -4,6 +4,7 @@ import Link from "next/link";
 import NotificationBell from "@/components/NotificationBell";
 import ContrastToggle from "@/components/ContrastToggle";
 import LogoutButton from "@/components/LogoutButton";
+import PortalUserBadge from "@/components/PortalUserBadge";
 
 export const dynamic = 'force-dynamic';
 
@@ -39,9 +40,7 @@ export default async function DashboardLayout({
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
             <ContrastToggle />
             <NotificationBell />
-            <span style={{ fontSize: '13px', color: 'var(--text-light)' }} className="portal-user-welcome">
-              Welcome, <strong>{user.fullName}</strong>
-            </span>
+            <PortalUserBadge initialName={user.fullName} />
             <Link href="/" className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '12px' }}>
               College Site
             </Link>
@@ -95,7 +94,7 @@ export default async function DashboardLayout({
               color: 'var(--text-dark)',
             }}
           >
-            ⚙️ Account Settings
+            👤 My Profile &amp; Settings
           </Link>
           <Link 
             href="/dashboard/tickets" 
@@ -111,6 +110,33 @@ export default async function DashboardLayout({
           >
             💬 Support Tickets
           </Link>
+
+          <div style={{ padding: '14px 12px 6px', fontSize: '11px', fontWeight: '700', textTransform: 'uppercase', color: 'var(--text-light)', letterSpacing: '1px', borderTop: '1px solid var(--border-light)', marginTop: '8px' }}>
+            Student Resources
+          </div>
+          {[
+            { href: '/fees', label: '💳 Fees Structure' },
+            { href: '/clearance', label: '📋 Clearance Form (PDF)' },
+            { href: '/programmes', label: '🎓 Courses & Entry Grades' },
+            { href: '/news', label: '📰 News & Notices' },
+            { href: '/verify/check', label: '✅ Verify Letter' },
+          ].map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="btn portal-nav-link"
+              style={{
+                justifyContent: 'flex-start',
+                padding: '8px 14px',
+                fontSize: '12.5px',
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--text-main)',
+              }}
+            >
+              {item.label}
+            </Link>
+          ))}
           
           <div className="portal-help-box" style={{ marginTop: 'auto', borderTop: '1px solid var(--border-light)', paddingTop: '16px' }}>
             <div style={{ padding: '8px 12px', background: 'rgba(37, 99, 235, 0.05)', borderRadius: 'var(--radius-md)', border: '1px solid rgba(37, 99, 235, 0.1)' }}>

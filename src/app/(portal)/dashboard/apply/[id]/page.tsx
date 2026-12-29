@@ -5,12 +5,14 @@ import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useToast } from '@/components/Toast';
 import { validateKenyanIdNumber, validatePhone } from '@/lib/validation';
+import { COLLEGE_INFO } from '@/lib/collegeInfo';
 
 interface Document {
   id: string;
   type: string;
   fileName: string;
   fileUrl: string;
+  verified?: boolean;
 }
 
 interface Application {
@@ -113,6 +115,7 @@ export default function ApplicationWizardPage() {
 
   // Step 4: Documents Upload states
   const [uploadProgress, setUploadProgress] = useState<Record<string, { status: string; percent: number }>>({});
+  const [uploadErrors, setUploadErrors] = useState<Record<string, { message: string; detected?: string }>>({});
   const [dragging, setDragging] = useState<Record<string, boolean>>({});
   
   // OCR Scan state
@@ -123,13 +126,16 @@ export default function ApplicationWizardPage() {
   const [previewDocName, setPreviewDocName] = useState<string>('');
 
   // Step 5: Payment state
-  const [paymentOption, setPaymentOption] = useState<'stk' | 'manual'>('stk');
+  const [paymentOption, setPaymentOption] = useState<'stk' | 'manual'>('manual');
   const [stkPhone, setStkPhone] = useState('');
   const [manualMethod, setManualMethod] = useState<'mpesa' | 'bank'>('mpesa');
   const [manualCode, setManualCode] = useState('');
   const [depositSlipFile, setDepositSlipFile] = useState<File | null>(null);
+  const [manualSlipError, setManualSlipError] = useState('');
   const [verifyingPayment, setVerifyingPayment] = useState(false);
   const [stkSent, setStkSent] = useState(false);
+  const [stkSimulated, setStkSimulated] = useState(false);
+  const [stkNotice, setStkNotice] = useState('');
 
   const GRADE_OPTIONS = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-', 'E'];
 
@@ -382,18 +388,23 @@ export default function ApplicationWizardPage() {
     }
 
     setError('');
-    setUploadProgress((prev) => ({ ...prev, [type]: { status: 'Uploading...', percent: 10 } }));
+    setUploadErrors((prev) => {
+      const next = { ...prev };
+      delete next[type];
+      return next;
+    });
+    setUploadProgress((prev) => ({ ...prev, [type]: { status: 'Scanning & verifying...', percent: 25 } }));
 
     const progressInterval = setInterval(() => {
       setUploadProgress((prev) => {
-        const current = prev[type]?.percent || 10;
-        const next = Math.min(current + Math.floor(Math.random() * 15) + 5, 95);
-        if (next >= 95) {
+        const current = prev[type]?.percent || 25;
+        const next = Math.min(current + Math.floor(Math.random() * 12) + 4, 90);
+        if (next >= 90) {
           clearInterval(progressInterval);
         }
-        return { ...prev, [type]: { status: 'Uploading...', percent: next } };
+        return { ...prev, [type]: { status: 'Scanning & verifying...', percent: next } };
       });
-    }, 120);
+    }, 250);
 
     const formData = new FormData();
     formData.append('file', file);
@@ -409,20 +420,24 @@ export default function ApplicationWizardPage() {
       clearInterval(progressInterval);
 
       if (!res.ok) {
-        throw new Error(data.error || 'Upload failed.');
+        const msg = data.error || 'Upload failed.';
+        const detected = data.scan?.detectedDocumentType;
+        setUploadErrors((prev) => ({ ...prev, [type]: { message: msg, detected } }));
+        throw new Error(msg);
       }
 
-      setUploadProgress((prev) => ({ ...prev, [type]: { status: 'Success', percent: 100 } }));
-      showToast('Document uploaded successfully!', 'success');
+      setUploadProgress((prev) => ({ ...prev, [type]: { status: 'Verified', percent: 100 } }));
+      showToast(data.message || 'Document scanned and verified successfully!', 'success');
       await loadApplication();
-    } catch (err: any) {
+    } catch (err: unknown) {
       clearInterval(progressInterval);
-      showToast(err.message || 'File upload failed.', 'error');
-      setUploadProgress((prev) => ({ ...prev, [type]: { status: 'Error', percent: 0 } }));
+      const msg = err instanceof Error ? err.message : 'File upload failed.';
+      showToast(msg, 'error');
+      setUploadProgress((prev) => ({ ...prev, [type]: { status: 'Rejected', percent: 0 } }));
     }
   };
 
-  // Simulated OCR scan and prefill
+  // Real KCSE slip extraction via Gemini OCR
   const triggerOCR = async () => {
     setScanningOCR(true);
     try {
@@ -432,18 +447,25 @@ export default function ApplicationWizardPage() {
 
       const data = await res.json();
       if (res.ok) {
-        setKcseIndexNo(data.kcseIndexNo);
-        setKcseYear(data.kcseYear);
-        setKcseMeanGrade(data.kcseMeanGrade);
-        setSubjectGrades(data.subjectGrades);
-        showToast('🤖 OCR Slip scan completed! Index number, year, and subject grades prefilled.', 'success');
+        if (data.kcseIndexNo) setKcseIndexNo(data.kcseIndexNo);
+        if (data.kcseYear) setKcseYear(data.kcseYear);
+        if (data.kcseMeanGrade) setKcseMeanGrade(data.kcseMeanGrade);
+        if (data.subjectGrades) {
+          setSubjectGrades((prev) => ({
+            english: data.subjectGrades.english || prev.english,
+            kiswahili: data.subjectGrades.kiswahili || prev.kiswahili,
+            mathematics: data.subjectGrades.mathematics || prev.mathematics,
+            science: data.subjectGrades.science || prev.science,
+          }));
+        }
+        showToast(data.message || 'KCSE details extracted from your uploaded slip. Please verify them in Step 2 & 3.', 'success');
         
         // Auto navigate to Step 2 to let them review
         setCurrentStep(2);
       } else {
         showToast(data.error || 'OCR scanning failed.', 'error');
       }
-    } catch (err) {
+    } catch {
       showToast('Could not reach OCR parsing service.', 'error');
     } finally {
       setScanningOCR(false);
@@ -459,6 +481,7 @@ export default function ApplicationWizardPage() {
     }
     setVerifyingPayment(true);
     setError('');
+    setStkNotice('');
     
     try {
       const res = await fetch('/api/payments/stk', {
@@ -472,12 +495,21 @@ export default function ApplicationWizardPage() {
 
       const data = await res.json();
       if (res.ok) {
+        const isSimulated = Boolean(data.simulated);
+        setStkSimulated(isSimulated);
         setStkSent(true);
-        showToast('📲 STK prompt dispatched! Please enter your PIN on your phone and then click Verify.', 'info');
+        setStkNotice(data.message || '');
+        showToast(
+          data.message ||
+            (isSimulated
+              ? 'Sandbox test mode active — no real phone prompt was sent.'
+              : 'M-Pesa prompt sent to your phone! Enter your PIN and click Verify.'),
+          isSimulated ? 'info' : 'success'
+        );
       } else {
         showToast(data.error || 'Payment failed.', 'error');
       }
-    } catch (err) {
+    } catch {
       showToast('Error processing STK push payment.', 'error');
     } finally {
       setVerifyingPayment(false);
@@ -491,13 +523,23 @@ export default function ApplicationWizardPage() {
       const res = await fetch(`/api/payments/stk/status?id=${applicationId}`);
       const data = await res.json();
       if (res.ok && data.status === 'paid') {
-        showToast('💳 M-Pesa payment received and verified successfully!', 'success');
+        showToast(
+          data.simulated
+            ? 'Test payment recorded (Sandbox mode).'
+            : 'M-Pesa payment received and verified successfully!',
+          'success'
+        );
         setStkSent(false);
+        setStkSimulated(false);
+        setStkNotice('');
         await loadApplication();
       } else {
         showToast(data.message || 'Payment is still pending. Please verify you entered your PIN.', 'info');
+        if (data.failed) {
+          setStkSent(false);
+        }
       }
-    } catch (err) {
+    } catch {
       showToast('Error verifying payment status.', 'error');
     } finally {
       setVerifyingPayment(false);
@@ -505,6 +547,7 @@ export default function ApplicationWizardPage() {
   };
 
   const triggerManualPayment = async () => {
+    setManualSlipError('');
     if (manualMethod === 'bank' && !depositSlipFile) {
       showToast('Please select the bank deposit slip file to upload.', 'error');
       return;
@@ -531,12 +574,14 @@ export default function ApplicationWizardPage() {
 
       const data = await res.json();
       if (res.ok) {
-        showToast('Manual payment verified successfully via automated check!', 'success');
+        showToast(data.message || 'Payment verified and recorded!', 'success');
         await loadApplication();
       } else {
-        showToast(data.error || 'Payment verification failed.', 'error');
+        const msg = data.error || 'Payment verification failed.';
+        setManualSlipError(msg);
+        showToast(msg, 'error');
       }
-    } catch (err) {
+    } catch {
       showToast('Error submitting manual verification details.', 'error');
     } finally {
       setVerifyingPayment(false);
@@ -1013,6 +1058,7 @@ export default function ApplicationWizardPage() {
               ].map((docType) => {
                 const uploaded = getUploadedFile(docType.type);
                 const progress = uploadProgress[docType.type];
+                const docError = uploadErrors[docType.type];
                 const isDragActive = dragging[docType.type] || false;
                 const isImage = uploaded && /\.(jpg|jpeg|png)$/i.test(uploaded.fileName);
 
@@ -1036,10 +1082,14 @@ export default function ApplicationWizardPage() {
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '12px',
-                      background: isDragActive ? 'rgba(37, 99, 235, 0.05)' : 'var(--bg-main)', 
+                      background: isDragActive ? 'rgba(37, 99, 235, 0.05)' : docError ? 'hsl(0, 86%, 97%)' : 'var(--bg-main)', 
                       padding: '20px', 
                       borderRadius: 'var(--radius-md)',
-                      border: isDragActive ? '2px dashed var(--primary-blue)' : '1px solid var(--border-light)',
+                      border: isDragActive
+                        ? '2px dashed var(--primary-blue)'
+                        : docError
+                          ? '1px solid hsl(0, 72%, 70%)'
+                          : '1px solid var(--border-light)',
                       transition: 'all 0.2s ease',
                       boxShadow: isDragActive ? 'var(--shadow-glow)' : 'none'
                     }}
@@ -1066,8 +1116,12 @@ export default function ApplicationWizardPage() {
                         
                         <div>
                           <strong style={{ fontSize: '14px', color: 'var(--text-dark)' }}>{docType.label}</strong>
-                          <div style={{ fontSize: '11px', color: 'var(--text-light)' }}>
-                            {uploaded ? `✓ Uploaded: ${uploaded.fileName}` : 'Drag & drop file here or use selection button'}
+                          <div style={{ fontSize: '11px', color: uploaded?.verified ? 'hsl(142, 72%, 28%)' : 'var(--text-light)', fontWeight: uploaded?.verified ? '600' : '400' }}>
+                            {uploaded
+                              ? uploaded.verified
+                                ? `✓ Scanned & Verified: ${uploaded.fileName}`
+                                : `Uploaded (unverified): ${uploaded.fileName}`
+                              : 'Automatically scanned for validity on upload'}
                           </div>
                         </div>
                       </div>
@@ -1079,6 +1133,7 @@ export default function ApplicationWizardPage() {
                           onChange={(e) => {
                             const file = e.target.files?.[0];
                             if (file) handleFileUpload(docType.type, file);
+                            e.target.value = '';
                           }}
                           style={{ display: 'none' }}
                           id={`file-${docType.type}`}
@@ -1092,7 +1147,11 @@ export default function ApplicationWizardPage() {
                         </label>
 
                         <div style={{ minWidth: '80px', textAlign: 'right' }}>
-                          {uploaded ? (
+                          {progress?.status === 'Scanning & verifying...' ? (
+                            <span style={{ fontSize: '12px', color: 'var(--primary-blue)', fontWeight: '600' }}>
+                              Scanning {progress.percent}%
+                            </span>
+                          ) : uploaded ? (
                             <button
                               type="button"
                               onClick={() => {
@@ -1104,13 +1163,9 @@ export default function ApplicationWizardPage() {
                             >
                               👁️ Preview
                             </button>
-                          ) : progress?.status === 'Uploading...' ? (
-                            <span style={{ fontSize: '12px', color: 'var(--primary-blue)', fontWeight: '600' }}>
-                              {progress.percent}%
-                            </span>
-                          ) : progress?.status === 'Error' ? (
-                            <span style={{ fontSize: '12px', color: 'hsl(0, 72%, 51%)', fontWeight: '600' }}>
-                              Error
+                          ) : progress?.status === 'Rejected' ? (
+                            <span style={{ fontSize: '12px', color: 'hsl(0, 72%, 51%)', fontWeight: '700' }}>
+                              Rejected
                             </span>
                           ) : (
                             <span style={{ fontSize: '12px', color: 'var(--text-light)' }}>Required</span>
@@ -1119,17 +1174,33 @@ export default function ApplicationWizardPage() {
                       </div>
                     </div>
 
-                    {progress?.status === 'Uploading...' && (
-                      <div style={{ width: '100%', height: '4px', background: 'var(--border-light)', borderRadius: '2px', overflow: 'hidden', marginTop: '4px' }}>
-                        <div 
-                          style={{ 
-                            width: `${progress.percent}%`, 
-                            height: '100%', 
-                            background: 'var(--primary-blue)', 
-                            borderRadius: '2px',
-                            transition: 'width 0.15s ease-out' 
-                          }} 
-                        />
+                    {progress?.status === 'Scanning & verifying...' && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '4px' }}>
+                        <span style={{ fontSize: '11px', color: 'var(--primary-blue)' }}>
+                          Checking document type and readability...
+                        </span>
+                        <div style={{ width: '100%', height: '4px', background: 'var(--border-light)', borderRadius: '2px', overflow: 'hidden' }}>
+                          <div 
+                            style={{ 
+                              width: `${progress.percent}%`, 
+                              height: '100%', 
+                              background: 'var(--primary-blue)', 
+                              borderRadius: '2px',
+                              transition: 'width 0.15s ease-out' 
+                            }} 
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {docError && (
+                      <div style={{ fontSize: '12px', color: 'hsl(0, 72%, 34%)', background: 'hsl(0, 86%, 94%)', border: '1px solid hsl(0, 72%, 82%)', borderRadius: '6px', padding: '10px 12px', lineHeight: 1.45 }}>
+                        <strong>Upload Rejected:</strong> {docError.message}
+                        {docError.detected && (
+                          <div style={{ fontSize: '11px', marginTop: '3px', color: 'hsl(0, 62%, 40%)' }}>
+                            Detected: {docError.detected}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1175,43 +1246,46 @@ export default function ApplicationWizardPage() {
                 <div style={{ display: 'flex', background: 'var(--bg-main)', borderBottom: '1px solid var(--border-light)' }}>
                   <button
                     type="button"
-                    onClick={() => setPaymentOption('stk')}
-                    style={{
-                      flexGrow: 1,
-                      padding: '12px',
-                      background: paymentOption === 'stk' ? 'var(--bg-card)' : 'transparent',
-                      border: 'none',
-                      borderRight: '1px solid var(--border-light)',
-                      fontWeight: '700',
-                      cursor: 'pointer',
-                      color: paymentOption === 'stk' ? 'var(--primary-blue)' : 'var(--text-light)',
-                    }}
-                  >
-                    📲 M-Pesa STK Push
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setPaymentOption('manual')}
                     style={{
                       flexGrow: 1,
                       padding: '12px',
                       background: paymentOption === 'manual' ? 'var(--bg-card)' : 'transparent',
                       border: 'none',
+                      borderRight: '1px solid var(--border-light)',
                       fontWeight: '700',
                       cursor: 'pointer',
                       color: paymentOption === 'manual' ? 'var(--primary-blue)' : 'var(--text-light)',
                     }}
                   >
-                    🏛️ Manual Verification (Bank/Code)
+                    🏛️ Equity Paybill 247247 / Bank Slip
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentOption('stk')}
+                    style={{
+                      flexGrow: 1,
+                      padding: '12px',
+                      background: paymentOption === 'stk' ? 'var(--bg-card)' : 'transparent',
+                      border: 'none',
+                      fontWeight: '700',
+                      cursor: 'pointer',
+                      color: paymentOption === 'stk' ? 'var(--primary-blue)' : 'var(--text-light)',
+                    }}
+                  >
+                    📲 Automated STK Push
                   </button>
                 </div>
 
                 <div style={{ padding: '24px' }}>
                   {paymentOption === 'stk' ? (
                     <div>
-                      <p style={{ fontSize: '13px', color: 'var(--text-light)', marginBottom: '16px' }}>
-                        Enter your active M-Pesa phone number. We will dispatch an automated prompt directly to your phone requesting you to input your M-Pesa PIN.
+                      <p style={{ fontSize: '13px', color: 'var(--text-light)', marginBottom: '12px' }}>
+                        Enter your active M-Pesa phone number to trigger an STK Push prompt.
                       </p>
+                      <div style={{ fontSize: '12px', color: 'hsl(30, 75%, 26%)', background: 'hsl(42, 90%, 95%)', border: '1px solid hsl(38, 75%, 70%)', borderRadius: '6px', padding: '10px 12px', marginBottom: '16px', lineHeight: 1.45 }}>
+                        <strong>Heads up:</strong> Equity Bank Paybill <strong>{COLLEGE_INFO.mpesa.paybill}</strong> cannot run direct Safaricom Daraja STK pushes without Equity&apos;s Jenga API or a payment gateway. Until connected, use the <strong>Equity Paybill {COLLEGE_INFO.mpesa.paybill}</strong> tab for live payments.
+                      </div>
                       
                       <div className="form-group" style={{ maxWidth: '380px' }}>
                         <label className="form-label">M-Pesa Mobile Number *</label>
@@ -1238,10 +1312,17 @@ export default function ApplicationWizardPage() {
                       </div>
 
                       {stkSent && (
-                        <div style={{ marginTop: '16px', background: 'var(--bg-main)', border: '1px dashed var(--accent-gold)', padding: '16px', borderRadius: 'var(--radius-md)', maxWidth: '380px' }}>
-                          <p style={{ fontSize: '12.5px', color: 'var(--text-dark)', margin: '0 0 12px 0', lineHeight: '1.4' }}>
-                            📲 STK Push prompt sent! Please unlock your phone and input your M-Pesa PIN, then click below to verify the transaction status.
-                          </p>
+                        <div style={{ marginTop: '16px', background: stkSimulated ? 'hsl(42, 92%, 95%)' : 'var(--bg-main)', border: stkSimulated ? '1px solid hsl(38, 80%, 58%)' : '1px dashed var(--accent-gold)', padding: '16px', borderRadius: 'var(--radius-md)', maxWidth: '460px' }}>
+                          {stkSimulated ? (
+                            <p style={{ fontSize: '12.5px', color: 'hsl(30, 80%, 24%)', margin: '0 0 12px 0', lineHeight: '1.45' }}>
+                              <strong>Sandbox Test Mode:</strong>{' '}
+                              {stkNotice || 'Live Safaricom Daraja M-Pesa credentials are not configured on this server yet, so no prompt will arrive on your phone.'}
+                            </p>
+                          ) : (
+                            <p style={{ fontSize: '12.5px', color: 'var(--text-dark)', margin: '0 0 12px 0', lineHeight: '1.45' }}>
+                              📲 {stkNotice || 'STK Push prompt sent! Please unlock your phone and input your M-Pesa PIN, then click below to verify the transaction status.'}
+                            </p>
+                          )}
                           <button
                             type="button"
                             className="btn btn-primary"
@@ -1249,16 +1330,103 @@ export default function ApplicationWizardPage() {
                             onClick={verifyMpesaStatus}
                             style={{ background: 'var(--accent-gold)', borderColor: 'var(--accent-gold)', width: '100%' }}
                           >
-                            {verifyingPayment ? 'Verifying status with Safaricom...' : '🔄 Verify Payment Status'}
+                            {verifyingPayment
+                              ? stkSimulated
+                                ? 'Completing test payment...'
+                                : 'Verifying status with Safaricom...'
+                              : stkSimulated
+                                ? 'Confirm Test Payment (Sandbox)'
+                                : '🔄 Verify Payment Status'}
                           </button>
                         </div>
                       )}
                     </div>
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                      {/* Official Equity Bank Paybill & Deposit Instructions */}
+                      <div style={{ background: 'var(--bg-main)', border: '1px solid var(--border-light)', borderLeft: '4px solid var(--primary-blue)', borderRadius: 'var(--radius-md)', padding: '16px' }}>
+                        <div style={{ fontSize: '13px', fontWeight: '800', color: 'var(--text-dark)', marginBottom: '10px' }}>
+                          Official {COLLEGE_INFO.name} Payment Details (KES 1,000)
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', fontSize: '12.5px' }}>
+                          <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-light)', borderRadius: '6px', padding: '10px 12px' }}>
+                            <div style={{ fontSize: '11px', color: 'var(--text-light)', fontWeight: '600', marginBottom: '4px' }}>
+                              M-PESA → LIPA NA M-PESA → PAYBILL
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                              <strong style={{ fontSize: '15px', color: 'var(--primary-blue)', letterSpacing: '0.5px' }}>
+                                {COLLEGE_INFO.mpesa.paybill}
+                              </strong>
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                style={{ padding: '3px 8px', fontSize: '11px', margin: 0 }}
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(COLLEGE_INFO.mpesa.paybill);
+                                  showToast('Paybill 247247 copied!', 'success');
+                                }}
+                              >
+                                Copy
+                              </button>
+                            </div>
+                            <div style={{ fontSize: '11px', color: 'var(--text-light)', marginTop: '8px', fontWeight: '600' }}>
+                              ACCOUNT NUMBER
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginTop: '2px' }}>
+                              <strong style={{ fontSize: '13px', color: 'var(--text-dark)' }}>
+                                816552#APP-{applicationId.slice(-6).toUpperCase()}
+                              </strong>
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                style={{ padding: '3px 8px', fontSize: '11px', margin: 0 }}
+                                onClick={() => {
+                                  const acc = `816552#APP-${applicationId.slice(-6).toUpperCase()}`;
+                                  navigator.clipboard?.writeText(acc);
+                                  showToast(`Account ${acc} copied!`, 'success');
+                                }}
+                              >
+                                Copy
+                              </button>
+                            </div>
+                            <div style={{ fontSize: '10.5px', color: 'var(--text-light)', marginTop: '4px' }}>
+                              Format: <strong>{COLLEGE_INFO.mpesa.accountFormat}</strong> (use your Admission No. if already assigned)
+                            </div>
+                          </div>
+
+                          <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-light)', borderRadius: '6px', padding: '10px 12px' }}>
+                            <div style={{ fontSize: '11px', color: 'var(--text-light)', fontWeight: '600', marginBottom: '4px' }}>
+                              {COLLEGE_INFO.bank.bankName.toUpperCase()} ({COLLEGE_INFO.bank.branch})
+                            </div>
+                            <div style={{ fontSize: '12px', color: 'var(--text-dark)', fontWeight: '600' }}>
+                              {COLLEGE_INFO.bank.accountName}
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
+                              <strong style={{ fontSize: '14px', color: 'var(--primary-blue)' }}>
+                                {COLLEGE_INFO.bank.accountNumber}
+                              </strong>
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                style={{ padding: '3px 8px', fontSize: '11px', margin: 0 }}
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(COLLEGE_INFO.bank.accountNumber);
+                                  showToast('Account number copied!', 'success');
+                                }}
+                              >
+                                Copy
+                              </button>
+                            </div>
+                            <div style={{ fontSize: '10.5px', color: 'var(--text-light)', marginTop: '6px' }}>
+                              Amount: <strong>KES 1,000.00</strong> — upload a clear photo/PDF of the stamped bank slip below.
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
                       <div className="form-group">
                         <label className="form-label">Payment Channel *</label>
-                        <div style={{ display: 'flex', gap: '20px' }}>
+                        <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap' }}>
                           <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
                             <input
                               type="radio"
@@ -1266,7 +1434,7 @@ export default function ApplicationWizardPage() {
                               checked={manualMethod === 'mpesa'}
                               onChange={() => setManualMethod('mpesa')}
                             />
-                            <span>M-Pesa Code Entry</span>
+                            <span>M-Pesa Paybill 247247 Code</span>
                           </label>
                           <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
                             <input
@@ -1283,11 +1451,11 @@ export default function ApplicationWizardPage() {
                       <div className="form-grid">
                         <div className="form-group">
                           <label className="form-label">
-                            {manualMethod === 'mpesa' ? 'M-Pesa Confirmation Code *' : 'Bank Slip Reference ID *'}
+                            {manualMethod === 'mpesa' ? 'M-Pesa Confirmation Code *' : 'Equity Bank Slip Reference ID *'}
                           </label>
                           <input
                             type="text"
-                            placeholder={manualMethod === 'mpesa' ? 'e.g. QRC1234567' : 'e.g. COOP-449382'}
+                            placeholder={manualMethod === 'mpesa' ? 'e.g. QRC1234567' : 'e.g. EQ-449382'}
                             value={manualCode}
                             onChange={(e) => setManualCode(e.target.value)}
                             className="form-input"
@@ -1303,13 +1471,22 @@ export default function ApplicationWizardPage() {
                               accept=".pdf,.jpg,.jpeg,.png"
                               onChange={(e) => {
                                 const file = e.target.files?.[0];
-                                if (file) setDepositSlipFile(file);
+                                if (file) {
+                                  setDepositSlipFile(file);
+                                  setManualSlipError('');
+                                }
                               }}
                               className="form-input"
                             />
                           </div>
                         )}
                       </div>
+
+                      {manualSlipError && (
+                        <div style={{ fontSize: '12.5px', color: 'hsl(0, 72%, 34%)', background: 'hsl(0, 86%, 95%)', border: '1px solid hsl(0, 72%, 80%)', borderRadius: '6px', padding: '10px 12px' }}>
+                          <strong>Verification Rejected:</strong> {manualSlipError}
+                        </div>
+                      )}
 
                       <button
                         type="button"
@@ -1318,7 +1495,11 @@ export default function ApplicationWizardPage() {
                         onClick={triggerManualPayment}
                         style={{ alignSelf: 'flex-start', padding: '10px 20px' }}
                       >
-                        {verifyingPayment ? 'Verifying Reference...' : 'Submit & Verify Payment'}
+                        {verifyingPayment
+                          ? manualMethod === 'bank'
+                            ? 'Scanning Slip & Verifying...'
+                            : 'Verifying Reference...'
+                          : 'Submit & Verify Payment'}
                       </button>
                     </div>
                   )}

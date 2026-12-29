@@ -5,9 +5,40 @@
  * and CSRF validation engine (src/lib/security.ts).
  */
 
+import fs from 'fs';
+import path from 'path';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
+import { DocumentScannerError, extractKcseDetailsFromDocument } from '@/lib/documentScanner';
+
+function loadStoredDocument(fileUrl: string, fileName: string): { buffer: Buffer; mimeType: string } | null {
+  if (fileUrl.startsWith('data:')) {
+    const match = fileUrl.match(/^data:(application\/pdf|image\/jpeg|image\/png);base64,(.+)$/);
+    if (!match) return null;
+    return {
+      mimeType: match[1],
+      buffer: Buffer.from(match[2], 'base64'),
+    };
+  }
+
+  if (fileUrl.startsWith('/uploads/')) {
+    const uploadsDir = path.resolve(process.cwd(), 'public', 'uploads');
+    const resolved = path.resolve(process.cwd(), 'public', fileUrl.replace(/^\/+/, ''));
+    if (!resolved.startsWith(uploadsDir + path.sep) || !fs.existsSync(resolved)) {
+      return null;
+    }
+    const ext = path.extname(resolved || fileName).toLowerCase();
+    const mimeType =
+      ext === '.pdf' ? 'application/pdf' : ext === '.png' ? 'image/png' : 'image/jpeg';
+    return {
+      mimeType,
+      buffer: fs.readFileSync(resolved),
+    };
+  }
+
+  return null;
+}
 
 export async function POST(
   req: Request,
@@ -23,7 +54,7 @@ export async function POST(
 
     const application = await prisma.application.findUnique({
       where: { id },
-      include: { programme: true },
+      include: { documents: true },
     });
 
     if (!application) {
@@ -34,60 +65,40 @@ export async function POST(
       return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
     }
 
-    // Simulate OCR processing time
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-
-    // Dynamic simulator based on programme requirements
-    const minRequirements = JSON.parse(application.programme.minGradeRequirement || '{}');
-    const gradeProgression = ['E', 'D-', 'D', 'D+', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'A-', 'A'];
-
-    const reqMean = minRequirements.meanGrade || 'D';
-    let kcseMeanGrade = 'C-';
-    if (reqMean && reqMean.toLowerCase() !== 'open') {
-      const idx = gradeProgression.indexOf(reqMean.toUpperCase());
-      if (idx !== -1) {
-        kcseMeanGrade = gradeProgression[Math.min(idx + 1, gradeProgression.length - 1)];
-      }
-    } else {
-      kcseMeanGrade = 'D+';
+    const kcseDoc = application.documents.find((d) => d.type === 'kcse_cert');
+    if (!kcseDoc) {
+      return NextResponse.json(
+        { error: 'Please upload your KCSE Certificate or Result Slip first before scanning.' },
+        { status: 400 }
+      );
     }
 
-    const subjectGrades: Record<string, string> = {
-      english: 'C+',
-      kiswahili: 'C+',
-      mathematics: 'C',
-      science: 'C',
-      biology: 'C',
-    };
-
-    if (minRequirements.subjects) {
-      for (const [sub, minGrade] of Object.entries(minRequirements.subjects)) {
-        const subName = sub.toLowerCase();
-        const minGradeStr = (minGrade as string).toUpperCase();
-        const idx = gradeProgression.indexOf(minGradeStr);
-        if (idx !== -1) {
-          subjectGrades[subName] = gradeProgression[Math.min(idx + 1, gradeProgression.length - 1)];
-        } else {
-          subjectGrades[subName] = 'C';
-        }
-      }
+    const loaded = loadStoredDocument(kcseDoc.fileUrl, kcseDoc.fileName);
+    if (!loaded) {
+      return NextResponse.json(
+        { error: 'Could not read the uploaded KCSE file. Please re-upload your result slip.' },
+        { status: 400 }
+      );
     }
 
-    const kcseIndexNo = '40732101015';
-    const kcseYear = 2024;
+    const extracted = await extractKcseDetailsFromDocument(loaded.buffer, loaded.mimeType);
 
     return NextResponse.json({
       success: true,
-      message: 'OCR Scan completed successfully.',
-      kcseIndexNo,
-      kcseYear,
-      kcseMeanGrade,
-      subjectGrades,
+      message: extracted.summary,
+      kcseIndexNo: extracted.kcseIndexNo,
+      kcseYear: extracted.kcseYear,
+      kcseMeanGrade: extracted.kcseMeanGrade,
+      subjectGrades: extracted.subjectGrades,
+      candidateName: extracted.candidateName,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    if (error instanceof DocumentScannerError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('OCR Route error:', error);
     return NextResponse.json(
-      { error: 'Internal server error during OCR document scan.' },
+      { error: 'Internal server error during KCSE document scan.' },
       { status: 500 }
     );
   }

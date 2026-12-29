@@ -28,11 +28,13 @@ export function middleware(request: NextRequest) {
       return rlCheck.errorResponse;
     }
 
-    // 3. Enforce CSRF protection for all state-changing methods
+    // 3. Enforce CSRF protection for all state-changing browser requests
+    // (Safaricom Daraja server-to-server callback verifies via MPESA_CALLBACK_SECRET token)
     const method = request.method.toUpperCase();
     const stateChangingMethods = ['POST', 'PUT', 'PATCH', 'DELETE'];
+    const isExternalPaymentWebhook = method === 'POST' && pathname === '/api/payments/callback';
 
-    if (stateChangingMethods.includes(method)) {
+    if (stateChangingMethods.includes(method) && !isExternalPaymentWebhook) {
       const csrfCheck = validateCsrfRequest(request);
       if (!csrfCheck.valid) {
         return NextResponse.json(

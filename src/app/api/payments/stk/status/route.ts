@@ -105,6 +105,7 @@ export async function GET(req: Request) {
 
       return NextResponse.json({
         success: true,
+        simulated: true,
         status: 'paid',
         reference: mockMpesaCode,
         receiptUrl,
@@ -170,12 +171,12 @@ export async function GET(req: Request) {
       return NextResponse.json({
         success: false,
         pending: true,
-        message: queryData.errorMessage || 'Safaricom query request failed.',
+        message: queryData.errorMessage || 'Transaction is still processing. Please wait a moment and try again.',
       });
     }
 
-    const resultCode = queryData.ResultCode; // "0" indicates success
-    const resultDesc = queryData.ResultDesc;
+    const resultCode = String(queryData.ResultCode ?? ''); // "0" indicates success
+    const resultDesc = String(queryData.ResultDesc ?? '');
 
     if (resultCode === '0') {
       // Payment Successful!
@@ -226,19 +227,28 @@ export async function GET(req: Request) {
 
       return NextResponse.json({
         success: true,
+        simulated: false,
         status: 'paid',
         reference: safaricomReference,
         receiptUrl,
       });
-    } else {
-      // Payment Canceled or Failed
+    }
+
+    if (resultCode === '4999') {
       return NextResponse.json({
         success: false,
-        failed: true,
-        message: resultDesc || 'Transaction was canceled or failed.',
+        pending: true,
+        message: 'M-Pesa is still processing your transaction. Please wait a few seconds and verify again.',
       });
     }
-  } catch (error: any) {
+
+    // Payment Canceled or Failed
+    return NextResponse.json({
+      success: false,
+      failed: true,
+      message: resultDesc || 'Transaction was canceled or failed. You can retry the STK prompt.',
+    });
+  } catch (error: unknown) {
     console.error('STK status check API error:', error);
     return NextResponse.json(
       { error: 'Internal server error while verifying payment status.' },

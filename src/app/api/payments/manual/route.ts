@@ -11,6 +11,7 @@ import { prisma } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
 import { generatePaymentReceiptPdf } from '@/lib/pdf';
 import { dispatchNotification } from '@/lib/notifications';
+import { DocumentScannerError, scanUploadedDocument } from '@/lib/documentScanner';
 import fs from 'fs';
 import path from 'path';
 
@@ -55,29 +56,41 @@ export async function POST(req: Request) {
     }
 
     const transactionCode = paymentReference?.trim().toUpperCase() || '';
+    if (!transactionCode) {
+      return NextResponse.json(
+        { error: 'Payment transaction reference code is required.' },
+        { status: 400 }
+      );
+    }
+
+    // Prevent reusing a transaction reference across different applications
+    const duplicatePayment = await prisma.application.findFirst({
+      where: {
+        paymentReference: transactionCode,
+        paymentStatus: 'paid',
+        id: { not: applicationId },
+      },
+      select: { id: true },
+    });
+    if (duplicatePayment) {
+      return NextResponse.json(
+        { error: 'This payment reference code has already been used on another application.' },
+        { status: 400 }
+      );
+    }
+
     let fileUrl = null;
+    let slipScanSummary = '';
 
     if (paymentMethod === 'mpesa') {
-      if (!transactionCode) {
+      // Safaricom M-Pesa confirmation codes are 10 uppercase alphanumeric characters starting with a letter
+      if (!/^[A-Z][A-Z0-9]{9}$/.test(transactionCode)) {
         return NextResponse.json(
-          { error: 'M-Pesa transaction code is required.' },
-          { status: 400 }
-        );
-      }
-      // Automate validation format: check if it's 10 alphanumeric chars
-      if (!/^[A-Z0-9]{10}$/.test(transactionCode)) {
-        return NextResponse.json(
-          { error: 'Invalid M-Pesa code format. Must be 10 uppercase letters or digits (e.g. QRC1234567).' },
+          { error: 'Invalid M-Pesa code format. Must be 10 characters starting with a letter (e.g. QRC1234567).' },
           { status: 400 }
         );
       }
     } else if (paymentMethod === 'bank') {
-      if (!transactionCode) {
-        return NextResponse.json(
-          { error: 'Bank transaction reference number is required.' },
-          { status: 400 }
-        );
-      }
       if (!file) {
         return NextResponse.json(
           { error: 'A copy of the bank deposit slip must be uploaded.' },
@@ -87,6 +100,9 @@ export async function POST(req: Request) {
 
       // Validate bank slip file size and extensions
       const MAX_SIZE = 5 * 1024 * 1024;
+      if (file.size === 0) {
+        return NextResponse.json({ error: 'Uploaded deposit slip is empty.' }, { status: 400 });
+      }
       if (file.size > MAX_SIZE) {
         return NextResponse.json({ error: 'Deposit slip exceeds 5MB limit.' }, { status: 400 });
       }
@@ -103,7 +119,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Allowed deposit slip formats: PDF, JPG, PNG' }, { status: 400 });
       }
 
-      // Save slip with magic-byte validation and serverless fallback
+      // Save slip with magic-byte validation and content scan
       const arrayBuffer = await file.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
       const isPdf = buffer.length >= 4 && buffer[0] === 0x25 && buffer[1] === 0x50 && buffer[2] === 0x44 && buffer[3] === 0x46;
@@ -126,6 +142,25 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Deposit slip content does not match the declared file format.' }, { status: 400 });
       }
 
+      // Scan bank slip content BEFORE accepting payment
+      const scan = await scanUploadedDocument(buffer, safeMimeType, 'bank_slip', {
+        applicantName: user.fullName,
+        expectedBankReference: transactionCode,
+        expectedAmount: 1000,
+      });
+
+      if (!scan.valid) {
+        return NextResponse.json(
+          {
+            error: scan.reason,
+            rejected: true,
+            scan,
+          },
+          { status: 400 }
+        );
+      }
+      slipScanSummary = scan.detectedDocumentType;
+
       const safeAppId = applicationId.replace(/[^a-zA-Z0-9_-]/g, '');
       const uploadsDir = path.resolve(process.cwd(), 'public', 'uploads');
       try {
@@ -146,8 +181,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid payment method.' }, { status: 400 });
     }
 
-    // Automated Verification logic:
-    // Manual entries trigger automated check: we immediately verify the transaction
     const receiptNumber = 'REC-' + crypto.randomBytes(4).toString('hex').toUpperCase();
     const receiptUrl = await generatePaymentReceiptPdf(receiptNumber, {
       applicantName: user.fullName,
@@ -193,11 +226,16 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       success: true,
-      message: 'Payment verified successfully via automated validation.',
+      message: slipScanSummary
+        ? `Deposit slip verified (${slipScanSummary}) and payment recorded.`
+        : 'Payment reference validated and recorded.',
       receiptUrl,
       application: updatedApplication,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    if (error instanceof DocumentScannerError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('Manual payment route error:', error);
     return NextResponse.json(
       { error: 'Internal server error while verifying payment.' },
