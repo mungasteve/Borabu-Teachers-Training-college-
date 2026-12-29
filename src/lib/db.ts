@@ -16,8 +16,17 @@ export function isPostgresUrl(url?: string): boolean {
   return value.startsWith('postgres://') || value.startsWith('postgresql://');
 }
 
+function getConfiguredDatabaseUrl(): string | undefined {
+  return (
+    process.env.DATABASE_URL?.trim() ||
+    process.env.POSTGRES_PRISMA_URL?.trim() ||
+    process.env.POSTGRES_URL?.trim() ||
+    undefined
+  );
+}
+
 export function isPostgresDatabase(): boolean {
-  return isPostgresUrl(process.env.DATABASE_URL);
+  return isPostgresUrl(getConfiguredDatabaseUrl());
 }
 
 /**
@@ -64,7 +73,7 @@ export function insensitiveContains(value: string): { contains: string } {
 }
 
 function resolveDatabaseUrl(): string {
-  const configured = process.env.DATABASE_URL?.trim();
+  const configured = getConfiguredDatabaseUrl();
   if (configured) {
     if (configured.startsWith('file:')) {
       const rawPath = configured.slice('file:'.length);
@@ -77,10 +86,10 @@ function resolveDatabaseUrl(): string {
   }
 
   // On Vercel serverless functions, the bundled project directory is read-only.
-  // Without DATABASE_URL pointing to PostgreSQL, fall back to a temporary /tmp SQLite copy.
+  // Without a PostgreSQL URL env var, fall back to a temporary /tmp SQLite copy.
   if (process.env.VERCEL) {
     console.warn(
-      'WARNING: DATABASE_URL is not set on Vercel. Falling back to ephemeral /tmp/dev.db; attach a hosted PostgreSQL database (Neon/Supabase) for persistent accounts.'
+      'WARNING: No PostgreSQL connection env var (DATABASE_URL / POSTGRES_PRISMA_URL / POSTGRES_URL) is set on Vercel. Falling back to ephemeral /tmp/dev.db.'
     );
     const tmpDbPath = '/tmp/dev.db';
     if (!fs.existsSync(tmpDbPath)) {

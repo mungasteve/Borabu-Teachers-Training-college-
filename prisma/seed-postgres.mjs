@@ -13,7 +13,10 @@ import pg from 'pg';
 const connectionString =
   process.env.DIRECT_URL?.trim() ||
   process.env.DATABASE_URL_UNPOOLED?.trim() ||
-  process.env.DATABASE_URL?.trim();
+  process.env.POSTGRES_URL_NON_POOLING?.trim() ||
+  process.env.DATABASE_URL?.trim() ||
+  process.env.POSTGRES_PRISMA_URL?.trim() ||
+  process.env.POSTGRES_URL?.trim();
 
 if (!connectionString || (!connectionString.startsWith('postgres://') && !connectionString.startsWith('postgresql://'))) {
   console.error('Error: Set DATABASE_URL (or DIRECT_URL) to a valid postgresql:// connection string.');
