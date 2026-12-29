@@ -253,7 +253,7 @@ export default function ContactPage() {
                   gap: '6px',
                   fontSize: '13px',
                   fontWeight: 700,
-                  color: '#f3c669',
+                  color: 'var(--accent-on-dark)',
                 }}
               >
                 <span>Open Directions in Google Maps</span>

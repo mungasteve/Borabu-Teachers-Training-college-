@@ -271,9 +271,9 @@ export default async function AboutPage() {
             href="/register"
             className="btn btn-accent"
             style={{
-              background: '#f3c669',
-              borderColor: '#f3c669',
-              color: '#101d2d',
+              background: 'var(--accent-on-dark)',
+              borderColor: 'var(--accent-on-dark)',
+              color: 'var(--accent-on-dark-fg)',
               padding: '12px 24px',
             }}
           >

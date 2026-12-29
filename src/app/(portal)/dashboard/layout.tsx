@@ -139,8 +139,8 @@ export default async function DashboardLayout({
           ))}
           
           <div className="portal-help-box" style={{ marginTop: 'auto', borderTop: '1px solid var(--border-light)', paddingTop: '16px' }}>
-            <div style={{ padding: '8px 12px', background: 'rgba(37, 99, 235, 0.05)', borderRadius: 'var(--radius-md)', border: '1px solid rgba(37, 99, 235, 0.1)' }}>
-              <h5 style={{ fontSize: '12px', color: 'var(--primary-blue)', marginBottom: '4px' }}>Admissions Helpdesk</h5>
+            <div style={{ padding: '8px 12px', background: 'var(--primary-light)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)' }}>
+              <h5 style={{ fontSize: '12px', color: 'var(--text-dark)', marginBottom: '4px' }}>Admissions Helpdesk</h5>
               <p style={{ fontSize: '11px', color: 'var(--text-light)', margin: 0 }}>
                 Direct Hotline: <br />
                 <strong>0746 211 764 / 0727 433 205</strong>

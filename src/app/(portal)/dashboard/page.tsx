@@ -197,19 +197,19 @@ export default function DashboardPage() {
 
   const getStatusBadge = (status: string) => {
     const badges: Record<string, { bg: string; text: string; label: string }> = {
-      draft: { bg: 'hsl(210, 16%, 93%)', text: 'var(--text-light)', label: 'Draft Mode' },
-      submitted: { bg: 'hsl(38, 92%, 96%)', text: 'var(--accent-gold)', label: 'Under Review' },
-      eligibility_passed: { bg: 'hsl(142, 70%, 97%)', text: 'hsl(142, 76%, 20%)', label: 'Eligible (Pre-Check)' },
-      eligibility_failed: { bg: 'hsl(0, 72%, 97%)', text: 'hsl(0, 72%, 30%)', label: 'Ineligible' },
+      draft: { bg: 'var(--primary-light)', text: 'var(--text-light)', label: 'Draft Mode' },
+      submitted: { bg: 'var(--primary-light)', text: 'var(--accent-gold-text)', label: 'Under Review' },
+      eligibility_passed: { bg: 'var(--primary-light)', text: 'var(--text-dark)', label: 'Eligible (Pre-Check)' },
+      eligibility_failed: { bg: 'var(--primary-light)', text: 'var(--text-dark)', label: 'Ineligible' },
       under_review: { bg: 'var(--primary-light)', text: 'var(--primary-blue)', label: 'Officer Review' },
-      admitted: { bg: 'hsl(142, 70%, 97%)', text: 'hsl(142, 76%, 20%)', label: 'Admitted' },
-      rejected: { bg: 'hsl(0, 72%, 97%)', text: 'hsl(0, 72%, 30%)', label: 'Rejected' },
-      letter_issued: { bg: 'hsl(142, 70%, 92%)', text: 'hsl(142, 76%, 15%)', label: 'Admitted — Letter Issued' },
+      admitted: { bg: 'var(--primary-light)', text: 'var(--text-dark)', label: 'Admitted' },
+      rejected: { bg: 'var(--primary-light)', text: 'var(--text-dark)', label: 'Rejected' },
+      letter_issued: { bg: 'var(--primary-light)', text: 'var(--text-dark)', label: 'Admitted — Letter Issued' },
     };
 
     const badge = badges[status] || { bg: 'var(--border-light)', text: 'var(--text-light)', label: status };
     return (
-      <span style={{ fontSize: '12px', background: badge.bg, color: badge.text, padding: '4px 10px', borderRadius: '12px', fontWeight: '700', border: `1px solid ${badge.text}1a` }}>
+      <span style={{ fontSize: '12px', background: badge.bg, color: badge.text, padding: '4px 10px', borderRadius: '12px', fontWeight: '700', border: '1px solid var(--border-light)' }}>
         {badge.label}
       </span>
     );
@@ -391,8 +391,9 @@ export default function DashboardPage() {
                       padding: '2px 8px',
                       borderRadius: '4px',
                       fontWeight: '700',
-                      background: profile.profileCompletion >= 100 ? 'hsl(142, 70%, 92%)' : 'hsl(38, 92%, 94%)',
-                      color: profile.profileCompletion >= 100 ? 'hsl(142, 72%, 22%)' : 'hsl(28, 85%, 32%)',
+                      background: 'var(--primary-light)',
+                      color: 'var(--text-dark)',
+                      border: '1px solid var(--border-light)',
                     }}
                   >
                     Profile {profile.profileCompletion}% Complete

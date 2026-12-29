@@ -269,7 +269,7 @@ export default function HomePage() {
                   height: '44px',
                   borderRadius: 'var(--radius-sm)',
                   background: 'var(--primary-navy)',
-                  color: '#f3c669',
+                  color: 'var(--accent-on-dark)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -307,7 +307,7 @@ export default function HomePage() {
                   height: '44px',
                   borderRadius: 'var(--radius-sm)',
                   background: 'var(--primary-navy)',
-                  color: '#f3c669',
+                  color: 'var(--accent-on-dark)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -345,7 +345,7 @@ export default function HomePage() {
                   height: '44px',
                   borderRadius: 'var(--radius-sm)',
                   background: 'var(--primary-navy)',
-                  color: '#f3c669',
+                  color: 'var(--accent-on-dark)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -413,7 +413,7 @@ export default function HomePage() {
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '8px',
-                  color: '#f3c669',
+                  color: 'var(--accent-on-dark)',
                   fontSize: '12px',
                   fontWeight: 700,
                   textTransform: 'uppercase',
@@ -437,9 +437,9 @@ export default function HomePage() {
               href="/verify/check"
               className="btn btn-accent"
               style={{
-                background: '#f3c669',
-                borderColor: '#f3c669',
-                color: '#101d2d',
+                background: 'var(--accent-on-dark)',
+                borderColor: 'var(--accent-on-dark)',
+                color: 'var(--accent-on-dark-fg)',
                 padding: '13px 24px',
                 fontSize: '14px',
               }}
