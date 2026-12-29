@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { Pool } from 'pg';
+import { Pool, type PoolConfig } from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 import { PrismaClient } from '../generated/prisma/client';
@@ -17,12 +17,45 @@ export function isPostgresUrl(url?: string): boolean {
 }
 
 function getConfiguredDatabaseUrl(): string | undefined {
+  // Prefer Vercel Supabase/Neon pooled IPv4 URLs at runtime for serverless reliability
   return (
-    process.env.DATABASE_URL?.trim() ||
     process.env.POSTGRES_PRISMA_URL?.trim() ||
     process.env.POSTGRES_URL?.trim() ||
+    process.env.DATABASE_URL?.trim() ||
     undefined
   );
+}
+
+function buildPgPoolConfig(rawUrl: string): PoolConfig {
+  try {
+    const parsed = new URL(rawUrl);
+    const isLocalHost =
+      parsed.hostname === 'localhost' ||
+      parsed.hostname === '127.0.0.1' ||
+      parsed.hostname === '::1';
+    // Strip sslmode/uselibpqcompat so pg-connection-string v2+ does not enforce verify-full
+    // against Supabase pooler intermediate certs on serverless Node runtimes.
+    parsed.searchParams.delete('sslmode');
+    parsed.searchParams.delete('uselibpqcompat');
+    parsed.searchParams.delete('pgbouncer');
+    parsed.searchParams.delete('supa');
+    return {
+      connectionString: parsed.toString(),
+      ...(isLocalHost ? {} : { ssl: { rejectUnauthorized: false } }),
+      max: 5,
+      idleTimeoutMillis: 10000,
+      connectionTimeoutMillis: 10000,
+    };
+  } catch {
+    const isLocal = /@(localhost|127\.0\.0\.1|\[::1\])/i.test(rawUrl);
+    return {
+      connectionString: rawUrl,
+      ...(isLocal ? {} : { ssl: { rejectUnauthorized: false } }),
+      max: 5,
+      idleTimeoutMillis: 10000,
+      connectionTimeoutMillis: 10000,
+    };
+  }
 }
 
 export function isPostgresDatabase(): boolean {
@@ -89,7 +122,7 @@ function resolveDatabaseUrl(): string {
   // Without a PostgreSQL URL env var, fall back to a temporary /tmp SQLite copy.
   if (process.env.VERCEL) {
     console.warn(
-      'WARNING: No PostgreSQL connection env var (DATABASE_URL / POSTGRES_PRISMA_URL / POSTGRES_URL) is set on Vercel. Falling back to ephemeral /tmp/dev.db.'
+      'WARNING: No PostgreSQL connection env var (POSTGRES_PRISMA_URL / POSTGRES_URL / DATABASE_URL) is set on Vercel. Falling back to ephemeral /tmp/dev.db.'
     );
     const tmpDbPath = '/tmp/dev.db';
     if (!fs.existsSync(tmpDbPath)) {
@@ -110,14 +143,7 @@ const usingPostgres = isPostgresUrl(databaseUrl);
 
 if (!global.prisma) {
   if (usingPostgres) {
-    const pool =
-      global.__bttcPgPool ??
-      new Pool({
-        connectionString: databaseUrl,
-        max: 5,
-        idleTimeoutMillis: 10000,
-        connectionTimeoutMillis: 10000,
-      });
+    const pool = global.__bttcPgPool ?? new Pool(buildPgPoolConfig(databaseUrl));
     global.__bttcPgPool = pool;
     const adapter = new PrismaPg(pool);
     global.prisma = new PrismaClient({ adapter });
