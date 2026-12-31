@@ -306,8 +306,8 @@ export default function DashboardPage() {
             { label: 'Applications', value: String(applications.length), accent: 'var(--primary-blue)' },
             { label: 'Drafts In Progress', value: String(draftsCount), accent: 'var(--accent-gold)' },
             { label: 'Letters Ready', value: String(admittedCount), accent: 'var(--accent-teal)' },
-            { label: 'Open Tickets', value: String(openTicketsCount), accent: openTicketsCount > 0 ? 'hsl(28, 90%, 45%)' : 'var(--text-light)' },
-            { label: 'Fees Paid', value: `KES ${totalPaid.toLocaleString()}`, accent: 'hsl(142, 72%, 30%)' },
+            { label: 'Open Tickets', value: String(openTicketsCount), accent: openTicketsCount > 0 ? 'var(--accent-gold-text)' : 'var(--text-light)' },
+            { label: 'Fees Paid', value: `KES ${totalPaid.toLocaleString()}`, accent: 'var(--accent-teal)' },
           ].map((stat) => (
             <div
               key={stat.label}

@@ -2263,6 +2263,19 @@ body.theme-dark [style*="color:var(--primary-navy)"] {
   color: #f4f4f5 !important;
 }
 
+:root[data-theme='dark'] [style*="color: var(--accent-gold)"],
+:root[data-theme='dark'] [style*="color:var(--accent-gold)"],
+:root[data-theme='dark'] [style*="color: var(--accent-gold,"],
+:root[data-theme='dark'] [style*="color: var(--accent-teal)"],
+:root[data-theme='dark'] [style*="color:var(--accent-teal)"],
+body.theme-dark [style*="color: var(--accent-gold)"],
+body.theme-dark [style*="color:var(--accent-gold)"],
+body.theme-dark [style*="color: var(--accent-gold,"],
+body.theme-dark [style*="color: var(--accent-teal)"],
+body.theme-dark [style*="color:var(--accent-teal)"] {
+  color: #e4e4e7 !important;
+}
+
 :root[data-theme='dark'] .official-fee-table .row-total td,
 body.theme-dark .official-fee-table .row-total td {
   background-color: #202024;

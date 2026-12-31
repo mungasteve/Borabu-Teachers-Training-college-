@@ -1283,7 +1283,7 @@ export default function ApplicationWizardPage() {
                       <p style={{ fontSize: '13px', color: 'var(--text-light)', marginBottom: '12px' }}>
                         Enter your active M-Pesa phone number to trigger an STK Push prompt.
                       </p>
-                      <div style={{ fontSize: '12px', color: 'hsl(30, 75%, 26%)', background: 'hsl(42, 90%, 95%)', border: '1px solid hsl(38, 75%, 70%)', borderRadius: '6px', padding: '10px 12px', marginBottom: '16px', lineHeight: 1.45 }}>
+                      <div style={{ fontSize: '12px', color: 'var(--text-main)', background: 'var(--primary-light)', border: '1px solid var(--border-light)', borderRadius: '6px', padding: '10px 12px', marginBottom: '16px', lineHeight: 1.45 }}>
                         <strong>Heads up:</strong> Equity Bank Paybill <strong>{COLLEGE_INFO.mpesa.paybill}</strong> cannot run direct Safaricom Daraja STK pushes without Equity&apos;s Jenga API or a payment gateway. Until connected, use the <strong>Equity Paybill {COLLEGE_INFO.mpesa.paybill}</strong> tab for live payments.
                       </div>
                       
@@ -1312,9 +1312,9 @@ export default function ApplicationWizardPage() {
                       </div>
 
                       {stkSent && (
-                        <div style={{ marginTop: '16px', background: stkSimulated ? 'hsl(42, 92%, 95%)' : 'var(--bg-main)', border: stkSimulated ? '1px solid hsl(38, 80%, 58%)' : '1px dashed var(--accent-gold)', padding: '16px', borderRadius: 'var(--radius-md)', maxWidth: '460px' }}>
+                        <div style={{ marginTop: '16px', background: stkSimulated ? 'var(--primary-light)' : 'var(--bg-main)', border: stkSimulated ? '1px solid var(--border-light)' : '1px dashed var(--border-light)', padding: '16px', borderRadius: 'var(--radius-md)', maxWidth: '460px' }}>
                           {stkSimulated ? (
-                            <p style={{ fontSize: '12.5px', color: 'hsl(30, 80%, 24%)', margin: '0 0 12px 0', lineHeight: '1.45' }}>
+                            <p style={{ fontSize: '12.5px', color: 'var(--text-main)', margin: '0 0 12px 0', lineHeight: '1.45' }}>
                               <strong>Sandbox Test Mode:</strong>{' '}
                               {stkNotice || 'Live Safaricom Daraja M-Pesa credentials are not configured on this server yet, so no prompt will arrive on your phone.'}
                             </p>
